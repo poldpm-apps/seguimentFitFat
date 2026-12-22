@@ -494,6 +494,12 @@ var Jefe = (function () {
       window.addEventListener('online', function () { App.enLinia(true); Cua.envia(); });
       window.addEventListener('offline', function () { App.enLinia(false); });
 
+      // Connectada amb el servidor d'una altra app: es torna a demanar.
+      if (Servidor.llest() && App.esDUnaAltraApp(App.moduls)) {
+        App.desconnecta(App.moduls);
+        return;
+      }
+
       // Encara sense clau —o sense adreça, si se serveix de fora—: connectar.
       if (!Servidor.llest()) {
         App.ves('inici');
@@ -555,13 +561,54 @@ var Jefe = (function () {
          la llista, i `inici` a sobre munta totes les targetes del full índex,
          que és la part cara de la petició. */
       crida('nucli', 'moduls', {}).then(function (d) {
-        Cau.set('moduls', d.moduls);
-        if (JSON.stringify(d.moduls) !== JSON.stringify(App.moduls)) {
-          App.moduls = d.moduls; App.pintaNav();
-        }
+        App.desaModuls(d.moduls);
       }).catch(function () { /* sense connexió: seguim amb la cau */ });
 
       Precarrega.omple();
+    },
+
+    /**
+     * UN SERVIDOR QUE NO ÉS EL D'AQUESTA APP.
+     *
+     * Nutrició i el cos tenen el mateix aspecte de connexió, i enganxar aquí
+     * l'adreça i la clau de l'altra deia «Connectat»: la clau era bona, però
+     * d'un altre servidor. L'inici ensenyava una porta «Nutrició» que no duia
+     * enlloc i no hi havia cap manera de tornar a escriure l'adreça.
+     *
+     * Una llista buida no ho demostra: pot ser un servidor per acabar
+     * d'instal·lar.
+     */
+    esDUnaAltraApp: function (moduls) {
+      return !!(moduls && moduls.length) &&
+             !moduls.some(function (m) { return App.vistes[m.id]; });
+    },
+
+    motiuAltraApp: function (moduls) {
+      return 'Aquesta adreça i aquesta clau són d\'una altra app (' +
+             moduls.map(function (m) { return m.nom; }).join(', ') +
+             '). Posa-hi les del projecte «El cos» d\'Apps Script.';
+    },
+
+    /** Oblida el servidor equivocat i en demana un altre. La cua no es toca. */
+    desconnecta: function (moduls) {
+      Servidor.esborra();
+      Cau.treu('moduls');
+      App.moduls = [];
+      App.pintaNav();
+      Precarrega.fet = 0;
+      App.ves('inici');
+      setTimeout(function () { App.connecta(App.motiuAltraApp(moduls)); }, 300);
+    },
+
+    /** Desa la llista d'apartats. Torna fals si no és d'aquesta app. */
+    desaModuls: function (moduls) {
+      if (!Servidor.llest()) return false;
+      if (App.esDUnaAltraApp(moduls)) { App.desconnecta(moduls); return false; }
+      Cau.set('moduls', moduls);
+      if (JSON.stringify(moduls) !== JSON.stringify(App.moduls)) {
+        App.moduls = moduls; App.pintaNav();
+      }
+      return true;
     },
 
     /**
@@ -952,8 +999,21 @@ var Jefe = (function () {
 
         boto.dataset.carregant = '1';
         Servidor.desa(url, clau);
-        crida('nucli', 'ping', {})
-          .then(function () {
+        /* `moduls` i no `ping`: comprova la clau igual i, a més, diu de quina
+           app és el servidor. */
+        crida('nucli', 'moduls', {})
+          .then(function (d) {
+            if (App.esDUnaAltraApp(d.moduls)) {
+              boto.dataset.carregant = '0';
+              Servidor.esborra();
+              diguesQue(App.motiuAltraApp(d.moduls), dins ? '#c-clau' : '#c-url');
+              return;
+            }
+            App.desaModuls(d.moduls);
+            /* El servidor pot ser nou: aquest aparell s'hi ha d'apuntar encara
+               que ja ho hagués fet en un altre. */
+            Cau.treu('fitxa');
+            if (window.Notificacions) Notificacions.actualitza();
             App.tancaModal(); App.brindis('Connectat');
             App.precarrega();          // el dia que connectes, l'arrencada ja ha passat
             App.refresca();

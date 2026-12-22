@@ -24,7 +24,8 @@ App.registraVista('inici', {
 
     function ambPantalla() {
       return (Cau.get('moduls', []) || []).filter(function (m) {
-        return m.teVista && m.id !== 'conversa';
+        /* Una porta sense pantalla en aquesta app no duria enlloc. */
+        return m.teVista && App.vistes[m.id] && m.id !== 'conversa';
       });
     }
     function apartats() {
@@ -162,7 +163,7 @@ App.registraVista('inici', {
        igual i no es corregia mai. */
     crida('nucli', 'moduls', {}).then(function (d) {
       if (!d || !d.moduls) return;
-      Cau.set('moduls', d.moduls);
+      if (!App.desaModuls(d.moduls)) return;
       if (arrel.isConnected) pinta(apartats());
     }).catch(function () { /* sense connexió, el que hi ha desat serveix igual */ });
   }

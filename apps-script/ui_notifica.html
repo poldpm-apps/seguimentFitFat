@@ -47,11 +47,16 @@ var Notificacions = (function () {
           throw new Error('Firebase encara no està configurat. Vegeu docs/03-notificacions.md');
         }
         config = cfg;
-        return Promise.all([guio(SDK + 'firebase-app-compat.js'),
-                            guio(SDK + 'firebase-messaging-compat.js')]);
+        /* UN DARRERE L'ALTRE, NO TOTS DOS ALHORA. El de missatgeria s'enganxa
+           al principal, i si arriba primer no troba on: la pantalla deia
+           «firebase.messaging is not a function». Amb la connexió del mòbil
+           passava segons quin dels dos baixés abans. */
+        return guio(SDK + 'firebase-app-compat.js');
       })
+      .then(function () { return guio(SDK + 'firebase-messaging-compat.js'); })
       .then(function () {
-        firebase.initializeApp({
+        // En un segon intent ja pot estar engegat, i engegar-lo dos cops peta.
+        if (!firebase.apps.length) firebase.initializeApp({
           apiKey: config.apiKey,
           projectId: config.projectId,
           messagingSenderId: config.messagingSenderId,
@@ -66,6 +71,12 @@ var Notificacions = (function () {
           App.brindis((d.titol ? d.titol + ': ' : '') + (d.cos || 'Notificació'));
         });
         return true;
+      })
+      .catch(function (err) {
+        /* UN INTENT FALLIT NO ES GUARDA: si no, tornar a tocar el botó
+           repetia el mateix error fins que tancaves l'app. */
+        carregant = null;
+        throw err;
       });
 
     return carregant;

@@ -1913,7 +1913,10 @@ console.log('\nEl full índex: cap apartat es pot quedar sense porta');
 
   const inici = fs.readFileSync('apps-script/vista_inici.html', 'utf8');
   cal('l\'índex llista TOTS els mòduls que tenen pantalla',
-      /m\.teVista && m\.id !== 'conversa'/.test(inici));
+      /m\.teVista && App\.vistes\[m\.id\] && m\.id !== 'conversa'/.test(inici));
+  cal('i cadascun té la seva pantalla registrada, que si no la porta no sortiria',
+      ambVista.every((m) => fs.readFileSync('apps-script/vista_' + m.id + '.html', 'utf8')
+        .includes("App.registraVista('" + m.id + "'")));
 
   /* ELS QUE NO SÓN PER A ELL. La memòria i les relacions són eines de dins
      —què sap l'app de tu i què ha vist creuant dades—: hi entra molt de tant
@@ -2205,6 +2208,27 @@ console.log("\nInstal·lar: amb el botó de la pàgina, que el menú no ho deixa
       cons.includes('href="' + man.related_applications[0].url.split('/').pop() + '"') &&
       !man.prefer_related_applications);
   cal("i no surt si ja s'ha obert des de la icona", /display-mode: standalone/.test(ins));
+}
+
+// ------------------------------------------------ connectar-la amb el seu servidor
+console.log("\nConnectar: amb el servidor d'aquesta app i no amb el d'una altra");
+{
+  const app = fs.readFileSync('apps-script/ui_app.html', 'utf8');
+  const tros = app.match(/esDUnaAltraApp: function \(moduls\) (\{[\s\S]*?\n    \}),/);
+  const mira = tros && new Function('App', 'moduls', tros[1]);
+  const App = { vistes: { inici: {}, seguiment: {}, entrenaments: {} } };
+  cal('el servidor de Nutrició es rebutja', !!mira && mira(App, [{ id: 'nutricio' }]) === true);
+  cal('el del cos es dona per bo', !!mira && mira(App, [{ id: 'seguiment' }, { id: 'entrenaments' }]) === false);
+  cal("i un de buit no es confon amb el d'una altra app", !!mira && mira(App, []) === false);
+}
+
+// ------------------------------------------------ els avisos
+console.log("\nAvisos: les dues peces de Firebase, l'una darrere l'altra");
+{
+  const not = fs.readFileSync('apps-script/ui_notifica.html', 'utf8');
+  cal('la de missatgeria espera la principal',
+      /return guio\(SDK \+ 'firebase-app-compat\.js'\);\s*\}\)\s*\.then\(function \(\) \{ return guio\(SDK \+ 'firebase-messaging-compat\.js'\)/.test(not));
+  cal('i un intent fallit es pot repetir', /carregant = null;\s*throw err;/.test(not));
 }
 
 console.log(falles ? '\n' + falles + ' falla(des).\n' : '\nTot correcte.\n');
