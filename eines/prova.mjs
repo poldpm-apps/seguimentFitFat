@@ -175,16 +175,6 @@ console.log('\nLa porta: cap crida sense clau, vingui d\'on vingui');
   ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: () => null }) };
   const sense = ctx.api(CLAU, 'finances', 'llegeix', {});
   cal('servidor sense clau configurada: ho diu', sense.ok === false && /generaClauAcces/.test(sense.error), JSON.stringify(sense));
-
-  /* EL QUE S'INJECTA A LA PÀGINA QUE SE SERVEIX SENSE CLAU.
-     Hi anava `estatSistema()` sencer, amb l'identificador i l'URL del full. */
-  ctx.Moduls.perAlClient = () => [{ id: 'finances', nom: 'Finances' }];
-  const pub = ctx.estatPublic_();
-  cal('la pàgina pública porta els mòduls', pub.moduls.length === 1, JSON.stringify(pub));
-  cal('i no porta l\'adreça del full', !/FULL-123/.test(JSON.stringify(pub)), JSON.stringify(pub));
-
-  cal('el text d\'un error s\'escapa', ctx.escapaHtml_('<script>x</script>').indexOf('<') === -1,
-      ctx.escapaHtml_('<script>x</script>'));
 }
 
 // ------------------------------------------------------------- actualitzaMoltes
@@ -2309,6 +2299,57 @@ console.log("\nEl recull: les sortides, la força i els passos, sense apuntar re
   delete props.INTERVALS_CLAU; delete props.GRAVL_CLAU;
   const quantes = crides.length;
   cal('sense claus no surt a la xarxa', ctx.Recull.fes().noves === 0 && crides.length === quantes);
+}
+
+// ------------------------------------------------------------------- widget
+console.log("\nEl widget: un enllaç que només llegeix el resum");
+{
+  const ctx = carregaTotElServidor();
+  const props = { CLAU_ACCES: 'la-clau-de-l-app' };
+  const registre = [];
+  let obert = 0;
+  ctx.PropertiesService = { getScriptProperties: () => ({
+    getProperty: (k) => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; } }) };
+  ctx.Logger = { log: (t) => registre.push(t) };
+  ctx.Log = { info() {}, avis() {}, error: (_o, err) => console.log(err) };
+  ctx.ContentService = { MimeType: { JSON: 'json' },
+    createTextOutput: (t) => ({ text: t, setMimeType() { return this; } }) };
+  ctx.Utilities = {
+    DigestAlgorithm: {}, Charset: {}, getUuid: () => 'aaaa-bbbb-cccc',
+    computeDigest: (_a, t) => { const b = new Array(32).fill(0);
+      [...String(t)].forEach((c, i) => { b[i % 32] = (b[i % 32] * 31 + c.charCodeAt(0) + i) % 251; }); return b; },
+    formatDate: (d) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(d) };
+  const ARA = Date.parse('2026-12-22T10:00:00Z');
+  ctx.Date = class extends Date { constructor(...a) { if (a.length) super(...a); else super(ARA); } };
+  const demana = (resum) => ctx.doGet({ parameter: resum === undefined ? {} : { resum } }).text;
+  const fulls = {
+    Entrenaments: [
+      { id: 'a', data: '2026-12-22', mena: 'trail', titol: 'Cim secret', km: 10, desnivell: 600 },
+      { id: 'b', data: '2026-12-15', mena: 'trail', titol: 'x', km: 8, desnivell: 0 }],
+    EntrenamentsPassos: [{ id: 'p', dilluns: '2026-12-21', total: 9000, mitjana: 9000 }]
+  };
+  ctx.Dades = { llegeix: (f) => { obert++; return fulls[f]; } };
+  let fet = false;
+  ctx.Seguiment = { estat: () => ({ dia: 7, pendent: false, fetAquestaSetmana: fet }) };
+  cal("abans de crear l'enllaç no respon res", demana('x') === '{"ok":false}' && !obert);
+  cal("crear-lo no torna l'enllaç a qui el crida: només surt al registre",
+      ctx.enllacWidget() === undefined && registre[0].includes('?resum=' + props.CLAU_WIDGET));
+  const clau = props.CLAU_WIDGET;
+  ctx.enllacWidget();
+  cal('tornar-hi dona el mateix enllaç', props.CLAU_WIDGET === clau);
+  cal("una clau dolenta, o la de l'app, no obren el full",
+      demana('dolenta') === '{"ok":false}' && demana(props.CLAU_ACCES) === '{"ok":false}' && !obert);
+  cal("la clau del widget no obre l'app", ctx.api(clau, 'nucli', 'estat', {}).ok === false);
+  cal("sense enllaç no se serveix cap pàgina, i el text no diu res de ningú",
+      /el servidor funciona/.test(demana()) && !obert);
+
+  const r = JSON.parse(demana(clau));
+  cal('hi ha la setmana, el desnivell i els passos',
+      r.dilluns === '2026-12-21' && r.kmE === 16 && r.sessions === 1 && r.desnivell === 600 && r.passos === 9000, JSON.stringify(r));
+  cal("dotze setmanes, i l'última és l'actual", r.setmanes.length === 12 && r.setmanes[11] === 16 && r.setmanes[10] === 8);
+  cal('el control és diumenge; si ja està fet, el de la setmana que ve',
+      r.control === '2026-12-27' && (fet = true, JSON.parse(demana(clau)).control === '2027-01-03'));
+  cal('ni títols, ni pes, ni mides', !/secret|pes\b|cintura/i.test(JSON.stringify(r)));
 }
 
 console.log(falles ? '\n' + falles + ' falla(des).\n' : '\nTot correcte.\n');

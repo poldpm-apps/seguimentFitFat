@@ -12,7 +12,7 @@
  * -------------------------------------------------------------------------
  * El desplegament és d'accés «Qualsevol, fins i tot anònim» —ha de ser-ho
  * perquè una pàgina d'un altre domini el pugui cridar sense sessió—. Això
- * vol dir que qualsevol que tingui l'adreça pot demanar `doGet`, rebre la
+ * volia dir que qualsevol que tingués l'adreça podia demanar `doGet`, rebre la
  * interfície i, des d'aquella mateixa pàgina, cridar `google.script.run`.
  * Amb la clau només a `doPost`, aquell camí entrava sense ensenyar res: les
  * finances, el diari i el seguiment eren a una crida de distància de qui
@@ -22,64 +22,21 @@
  * Cap camí se la salta perquè no hi ha cap altre camí.
  */
 
-/** Punt d'entrada de la web app. */
-function doGet(e) {
-  try {
-    /* TORNADES DE FORA.
-       Alguns serveis externs —un banc obert per PSD2, per exemple— tornen a
-       aquesta mateixa adreça amb paràmetres a la URL en comptes de cridar
-       l'API. El nucli no sap res de cap servei concret: només pregunta si
-       algun mòdul reclama aquesta tornada i li dona el control. Sense això,
-       qualsevol integració amb una autorització externa obligaria a tocar
-       aquest fitxer, que és exactament el que no ha de passar mai. */
-    var tornada = Moduls.gestionaTornada(e && e.parameter);
-    if (tornada) return tornada;
-
-    var plantilla = HtmlService.createTemplateFromFile('ui_index');
-    /* AQUÍ NO S'HI POSA RES QUE NO PUGUI LLEGIR UN DESCONEGUT.
-       Aquesta pàgina se serveix sense clau —s'ha de servir, si no no hi ha
-       on escriure-la—, o sigui que tot el que s'hi injecti és públic. Abans
-       hi anava `estatSistema()` sencer, que porta l'identificador i l'URL
-       del full de càlcul: l'adreça de la base de dades, regalada a qui
-       obrís la pàgina. Ara hi va només la llista de mòduls, que ja és al
-       repositori públic, i la resta se li demana amb la clau a la mà. */
-    plantilla.estat = estatPublic_();
-    return plantilla.evaluate()
-      .setTitle('El cos')
-      .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
-      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-  } catch (err) {
-    Log.error('doGet', err);
-    /* El missatge s'escapa. Avui el fa el servidor i no hi ha manera de
-       ficar-hi res de fora, però és una pàgina que s'imprimeix sencera: el
-       dia que un error porti un tros del que ha demanat l'usuari, això seria
-       una injecció i no un missatge. */
-    return HtmlService.createHtmlOutput(
-      '<h1>L\'app no s\'ha pogut obrir</h1><pre>' + escapaHtml_(err.message) + '</pre>' +
-      '<p>Executa <code>configura()</code> des de l\'editor d\'Apps Script.</p>'
-    );
-  }
-}
-
 /**
- * L'ESTAT QUE POT VEURE QUALSEVOL.
- * La llista de mòduls i prou: és el que el client necessita per pintar la
- * barra abans de la primera crida, i no diu res de ningú. Si el full encara
- * no està configurat, torna la llista buida i el client ja ho resoldrà.
+ * Punt d'entrada de la web app: el resum del widget, i prou.
+ *
+ * NO HI SERVEIX CAP PÀGINA, a posta. Una pàgina d'Apps Script porta a dins
+ * `google.script.run`, i des d'allà qualsevol que tingui aquesta adreça podria
+ * cridar funcions que no passen per la clau —`generaClauAcces()` en torna una de
+ * nova—. L'app la serveix GitHub Pages i entra per `doPost`.
  */
-function estatPublic_() {
-  try {
-    return { moduls: Config.idFull() ? Moduls.perAlClient() : [] };
-  } catch (err) {
-    return { moduls: [] };
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.resum) {
+    return ContentService.createTextOutput(JSON.stringify(respostaWidget_(p.resum)))
+                         .setMimeType(ContentService.MimeType.JSON);
   }
-}
-
-/** Text a dins d'HTML, sense sorpreses. */
-function escapaHtml_(text) {
-  return String(text == null ? '' : text)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  return ContentService.createTextOutput('El cos: el servidor funciona. L\'app és a https://poldpm-apps.github.io/seguimentFitFat/');
 }
 
 /** Permet incloure fitxers HTML dins d'altres (CSS, JS, vistes de mòduls). */
