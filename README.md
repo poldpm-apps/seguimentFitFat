@@ -77,12 +77,15 @@ Mai al codi ni al repositori.
 
 - **Android necessita icones PNG** (a Nutrició, amb només SVG, la instal·lació
   es quedava a mitges). El manifest porta PNG de 192 i 512 i una de
-  retallable, abans dels SVG; una prova ho vigila.
-- **L'`"id"` del manifest és `/seguimentFitFat/` i no es canvia mai.** Canviar-lo vol dir
-  que, per a Chrome, és una altra app.
-- **Instal·la-la amb el botó de la pàgina, no amb el menú de Chrome.** Al mòbil,
-  quan al mateix domini ja hi ha una altra app instal·lada, el menú diu «ja està
-  instal·lada» i només deixa crear una drecera. El botó «Instal·la l'app» de
-  l'inici crida la instal·lació del navegador directament i sí que funciona (es
-  va descobrir amb la de nòmines). L'avís del navegador es desa a la capçalera
-  de la pàgina publicada (`eines/construeix.mjs`); una prova ho vigila.
+  retallable, i cap SVG; una prova ho vigila.
+- **L'`"id"` del manifest és `/seguimentFitFat/el-cos-v2`.** Amb el primer,
+  `/seguimentFitFat/`, Chrome deia «ja està instal·lada» sense ser-ho. A nòmines
+  va passar igual i es va poder instal·lar després de canviar l'`id`; aquí s'ha
+  fet el mateix. Un cop instal·lada, no es canvia: per a Chrome seria una altra app.
+- **Instal·la-la amb el botó de la pàgina, no amb el menú de Chrome.** Surt a
+  l'inici i a la finestra de connectar (`ui_installa.html`). Si Chrome encara no
+  ho permet, al mateix lloc s'hi explica per què: o bé el mòbil ja hi té l'app, o
+  bé cal esperar una mica. L'avís del navegador es desa a la capçalera de la
+  pàgina publicada (`eines/construeix.mjs`); una prova ho vigila.
+- **Les altres apps de `poldpm-apps` no hi fan nosa.** Cada manifest reclama
+  només la seva carpeta (comprovat el desembre del 2026).

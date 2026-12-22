@@ -88,7 +88,7 @@ html = html.replace(/<\?!=\s*JSON\.stringify\(estat\)\s*\?>/g, 'null');
 //    dins d'Apps Script el manifest no es pot registrar i el treballador de
 //    servei tampoc, perquè la pàgina va dins d'un iframe d'un altre domini.
 const INSTALLACIO = `
-  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="manifest" href="manifest.webmanifest?v=2">
   <link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="El cos">
@@ -104,11 +104,10 @@ const INSTALLACIO = `
     }
 
     /* EL BOTÓ D'INSTAL·LAR, DE LA PÀGINA I NO DEL MENÚ. Al mòbil d'en Pol, el
-       menú de Chrome diu «ja està instal·lada» i només deixa crear una drecera
-       quan al mateix domini ja hi ha una altra app; el botó de la pàgina, que
-       crida la instal·lació del navegador directament, sí que la instal·la (va
-       passar amb la de nòmines). L'avís arriba d'hora, abans que l'app
-       s'engegui: per això es desa aquí i l'inici el recull. */
+       menú de Chrome deia «ja està instal·lada» i només deixava crear una
+       drecera; el botó crida la instal·lació del navegador directament.
+       L'avís arriba d'hora, abans que l'app
+       s'engegui: per això es desa aquí i ui_installa.html el recull. */
     addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
       window.__potInstallar = e;

@@ -914,7 +914,10 @@ var Jefe = (function () {
         '<p class="camp-mal" id="c-mal" role="alert" hidden></p>' +
         '<p class="menut" style="margin:0 0 var(--e4)">La clau es desa només en aquest ' +
           'navegador. No surt d\'aquí excepte cap al teu propi servidor.</p>' +
-        '<button class="btn btn-primari btn-ple" data-connecta="1">Connecta</button>');
+        '<button class="btn btn-primari btn-ple" data-connecta="1">Connecta</button>' +
+        /* Aquesta finestra tapa l'inici: el botó d'instal·lar ha de ser aquí també. */
+        Installa.lloc);
+      Installa.pinta();
 
       var mal = cos.querySelector('#c-mal');
       function diguesQue(text, quin) {

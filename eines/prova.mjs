@@ -1962,7 +1962,7 @@ console.log('\nEl full índex: cap apartat es pot quedar sense porta');
 console.log('\nEl cos: viu a /seguimentFitFat/, porta el seu nom i troba les coses de JEFE');
 {
   const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
-  cal("el manifest té l'id del cos, no el de JEFE", manifest.id === '/seguimentFitFat/', manifest.id);
+  cal("el manifest té l'id del cos, no el de JEFE", manifest.id === '/seguimentFitFat/el-cos-v2', manifest.id);
   /* ANDROID NO FABRICA L'APP AMB SVG. A Nutrició, amb només icones SVG,
      Chrome deia «ja està instal·lada» i en obrir-la «l'app no s'ha pogut
      obrir». Calen PNG de 192 i de 512, i una de retallable, des del primer dia. */
@@ -2193,10 +2193,18 @@ console.log("\nInstal·lar: amb el botó de la pàgina, que el menú no ho deixa
 {
   const cons = fs.readFileSync('eines/construeix.mjs', 'utf8');
   const ini = fs.readFileSync('apps-script/vista_inici.html', 'utf8');
+  const ins = fs.readFileSync('apps-script/ui_installa.html', 'utf8');
+  const app = fs.readFileSync('apps-script/ui_app.html', 'utf8');
+  const man = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
   cal("l'avís del navegador es desa d'hora, a la capçalera de la pàgina publicada",
       /beforeinstallprompt[\s\S]{0,120}e\.preventDefault\(\);\s*window\.__potInstallar = e;/.test(cons));
-  cal("l'inici hi posa el botó i crida la instal·lació", /data-installa/.test(ini) && /avis\.prompt\(\)/.test(ini));
-  cal("i no surt si ja s'ha obert des de la icona", /display-mode: standalone/.test(ini));
+  cal("l'inici hi posa el botó i crida la instal·lació", /Installa\.lloc/.test(ini) && /avis\.prompt\(\)/.test(ins));
+  cal('i la finestra de connectar també, que la primera vegada tapa l\'inici',
+      /Installa\.lloc\);\s*Installa\.pinta\(\);/.test(app));
+  cal("la pàgina enllaça el mateix manifest que l'app busca al mòbil",
+      cons.includes('href="' + man.related_applications[0].url.split('/').pop() + '"') &&
+      !man.prefer_related_applications);
+  cal("i no surt si ja s'ha obert des de la icona", /display-mode: standalone/.test(ins));
 }
 
 console.log(falles ? '\n' + falles + ' falla(des).\n' : '\nTot correcte.\n');

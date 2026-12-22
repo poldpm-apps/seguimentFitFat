@@ -11,7 +11,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="mask-icon" href="favicon.svg" color="#054a57">
   
-  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="manifest" href="manifest.webmanifest?v=2">
   <link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="El cos">
@@ -27,11 +27,10 @@
     }
 
     /* EL BOTÓ D'INSTAL·LAR, DE LA PÀGINA I NO DEL MENÚ. Al mòbil d'en Pol, el
-       menú de Chrome diu «ja està instal·lada» i només deixa crear una drecera
-       quan al mateix domini ja hi ha una altra app; el botó de la pàgina, que
-       crida la instal·lació del navegador directament, sí que la instal·la (va
-       passar amb la de nòmines). L'avís arriba d'hora, abans que l'app
-       s'engegui: per això es desa aquí i l'inici el recull. */
+       menú de Chrome deia «ja està instal·lada» i només deixava crear una
+       drecera; el botó crida la instal·lació del navegador directament.
+       L'avís arriba d'hora, abans que l'app
+       s'engegui: per això es desa aquí i ui_installa.html el recull. */
     addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault();
       window.__potInstallar = e;
@@ -606,7 +605,7 @@ input[type="date"].entrada { min-height: 48px; }
 <body>
 <!-- GENERAT PER eines/construeix.mjs — NO EDITIS AQUEST FITXER.
      La font són els fitxers de apps-script/. Torna a executar npm run construeix. -->
-<script>window.MARCA_JEFE = "2026-10-15 23:05 · en curs";</script>
+<script>window.MARCA_JEFE = "2026-12-22 12:30 · en curs";</script>
 <!--
   THESIS: cada control setmanal és una carena; dotze setmanes apilades són el pols
     del cos, i la d'ara, davant i fosca, és el veredicte. Refusa el tauler de
@@ -712,7 +711,7 @@ input[type="date"].entrada { min-height: 48px; }
 
 <script>
 /* GENERAT PER eines/construeix.mjs — NO EDITIS AQUEST FITXER. */
-window.MARCA_JEFE = "2026-10-15 23:05 · en curs";
+window.MARCA_JEFE = "2026-12-22 12:30 · en curs";
 </script>
 
 <script>
@@ -1631,7 +1630,10 @@ var Jefe = (function () {
         '<p class="camp-mal" id="c-mal" role="alert" hidden></p>' +
         '<p class="menut" style="margin:0 0 var(--e4)">La clau es desa només en aquest ' +
           'navegador. No surt d\'aquí excepte cap al teu propi servidor.</p>' +
-        '<button class="btn btn-primari btn-ple" data-connecta="1">Connecta</button>');
+        '<button class="btn btn-primari btn-ple" data-connecta="1">Connecta</button>' +
+        /* Aquesta finestra tapa l'inici: el botó d'instal·lar ha de ser aquí també. */
+        Installa.lloc);
+      Installa.pinta();
 
       var mal = cos.querySelector('#c-mal');
       function diguesQue(text, quin) {
@@ -1752,6 +1754,110 @@ var App = Jefe.App, Comp = Jefe.Comp, Cau = Jefe.Cau, Cua = Jefe.Cua;
 var crida = Jefe.crida, escriu = Jefe.escriu;
 var esc = Jefe.esc, ic = Jefe.ic, fmt = Jefe.fmt;
 var Servidor = Jefe.Servidor, dinsAppsScript = Jefe.dinsAppsScript;
+</script>
+
+<script>
+/* =========================================================================
+   INSTAL·LAR L'APP DES DE LA PÀGINA
+
+   El menú de Chrome, al mòbil d'en Pol, deia «ja està instal·lada» i només
+   deixava crear una drecera. El botó de la pàgina crida la instal·lació del
+   navegador directament.
+
+   SURT A DOS LLOCS: a l'inici i a la finestra de connectar. La primera
+   vegada que obres l'app aquesta finestra tapa l'inici, i el botó que només
+   era a l'inici no es veia mai.
+
+   I NO CALLA. Si Chrome no ofereix instal·lar-la, es diu per què fins on es
+   pot saber: el navegador respon si al mòbil ja hi té aquesta app
+   (`related_applications` del manifest).
+   ========================================================================= */
+var Installa = (function () {
+  var trobada = null;      // null: encara no ho sabem · true · false
+  var enMarxa = false;
+
+  function oberta() {
+    return !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  }
+
+  /* Només Chrome d'Android i la pàgina publicada: a la resta de navegadors, o
+     dins d'Apps Script, l'explicació no hi pinta res. */
+  function potExplicar() {
+    return /Android/i.test(navigator.userAgent) && 'getInstalledRelatedApps' in navigator &&
+           !!document.querySelector('link[rel="manifest"]');
+  }
+
+  function bloc(titol, text, boto) {
+    return '<section class="crida-avisos" aria-label="Instal·lar l\'app">' +
+      '<svg class="ic" aria-hidden="true"><use href="#ic-cos"/></svg>' +
+      '<div><b>' + titol + '</b><p>' + text + '</p>' +
+      (boto ? '<button type="button" class="btn btn-primari" data-installa>Instal·la l\'app</button>' : '') +
+      '</div></section>';
+  }
+
+  function html() {
+    if (oberta() || enMarxa) return '';
+    if (window.__potInstallar) {
+      return bloc('Instal·la l\'app en aquest aparell',
+        'Amb aquest botó i no amb el menú del navegador: s\'obrirà sola, a pantalla completa, des de la seva icona.', true);
+    }
+    if (!potExplicar() || trobada === null) return '';
+    if (trobada) {
+      return bloc('El mòbil diu que ja la té instal·lada',
+        'Busca «El cos» a Configuració → Aplicacions. Si no s\'obre, desinstal·la-la des d\'allà ' +
+        'i torna a carregar aquesta pàgina.');
+    }
+    return bloc('Chrome encara no deixa instal·lar-la',
+      'Deixa la pàgina oberta mig minut i toca-la algun cop: el botó per instal·lar-la sortirà aquí mateix.');
+  }
+
+  function pinta() {
+    var h = html();
+    document.querySelectorAll('[data-lloc-installa]').forEach(function (lloc) {
+      if (lloc._pintat === h) return;
+      lloc._pintat = h;
+      lloc.innerHTML = h;
+      var b = lloc.querySelector('[data-installa]');
+      if (b) b.addEventListener('click', installa);
+    });
+  }
+
+  function installa() {
+    var avis = window.__potInstallar;
+    if (!avis) return;
+    /* L'avís només es pot fer servir un cop: si diu que no, el navegador en
+       tornarà a enviar un altre més endavant. */
+    window.__potInstallar = null;
+    avis.prompt();
+    avis.userChoice.then(function (r) {
+      if (r && r.outcome === 'accepted') {
+        enMarxa = true;
+        App.brindis('Instal·lant l\'app…');
+      }
+      pinta();
+    }).catch(pinta);
+  }
+
+  function mira() {
+    if (!potExplicar()) return;
+    navigator.getInstalledRelatedApps().then(function (l) {
+      trobada = l.length > 0;
+      pinta();
+    }).catch(function () { /* no ho sabem: no es diu res */ });
+  }
+
+  document.addEventListener('pot-installar', pinta);
+  document.addEventListener('installada', function () {
+    enMarxa = true;
+    App.brindis('App instal·lada: ja la tens a la pantalla d\'inici');
+    pinta();
+  });
+  /* Es dona temps al navegador perquè enviï l'avís abans d'explicar res. */
+  addEventListener('load', function () { setTimeout(mira, 3000); });
+
+  return { lloc: '<div data-lloc-installa></div>', pinta: pinta };
+})();
+window.Installa = Installa;
 </script>
 
 <script>
@@ -2055,53 +2161,6 @@ App.registraVista('inici', {
       });
     }
 
-    /* INSTAL·LAR-LA AMB EL BOTÓ DE LA PÀGINA.
-       El menú de Chrome, al mòbil d'en Pol, diu «ja està instal·lada» i només
-       deixa crear una drecera quan al domini ja hi ha una altra app. El botó de
-       la pàgina crida la instal·lació del navegador directament i sí que
-       funciona —ho va provar amb la de nòmines—. Surt només si el navegador
-       diu que es pot instal·lar i l'app no s'ha obert ja des de la icona. */
-    function cridaInstallar() {
-      if (!window.__potInstallar) return '';
-      if (window.matchMedia && matchMedia('(display-mode: standalone)').matches) return '';
-      return '<section class="crida-avisos" aria-label="Instal·lar l\'app">' +
-        '<svg class="ic" aria-hidden="true"><use href="#ic-cos"/></svg>' +
-        '<div>' +
-          '<b>Instal·la l\'app en aquest aparell</b>' +
-          '<p>Amb aquest botó i no amb el menú del navegador: s\'obrirà sola, a pantalla completa, des de la seva icona.</p>' +
-          '<button class="btn btn-primari" data-installa>Instal·la l\'app</button>' +
-        '</div>' +
-      '</section>';
-    }
-
-    function lligaInstallar() {
-      var b = arrel.querySelector('[data-installa]');
-      if (!b) return;
-      b.addEventListener('click', function () {
-        var avis = window.__potInstallar;
-        if (!avis) return;
-        b.dataset.carregant = '1';
-        avis.prompt();
-        avis.userChoice.then(function (r) {
-          /* L'avís només es pot fer servir un cop: si diu que no, el navegador
-             en tornarà a enviar un altre més endavant. */
-          window.__potInstallar = null;
-          if (r && r.outcome === 'accepted') App.brindis('Instal·lant l\'app…');
-          if (arrel.isConnected) pinta(apartats());
-        }).catch(function () {
-          b.dataset.carregant = '0';
-        });
-      });
-    }
-
-    /* El navegador avisa quan vol, sovint després que la pàgina ja s'hagi
-       pintat: llavors es torna a pintar perquè hi surti el botó. */
-    function quanPotInstallar() { if (arrel.isConnected) pinta(apartats()); }
-    document.addEventListener('pot-installar', quanPotInstallar);
-    document.addEventListener('installada', function () {
-      if (arrel.isConnected) { App.brindis('App instal·lada: ja la tens a la pantalla d\'inici'); pinta(apartats()); }
-    });
-
     /* LA MARCA EN GRAN. Les quatre carenes de la icona, de la més vella i clara
        a la d'ara, fosca i més gruixuda, sobre l'horitzó. */
     function marca() {
@@ -2139,14 +2198,14 @@ App.registraVista('inici', {
           marca() +
           '<h1>El cos</h1>' +
           '<p class="inici-lema">El control de cada diumenge i els entrenaments que l\'expliquen.</p>' +
-          cridaInstallar() + cridaAvisos() + portes(l) +
+          Installa.lloc + cridaAvisos() + portes(l) +
         '</div>';
 
       arrel.querySelectorAll('[data-ves]').forEach(function (b) {
         b.addEventListener('click', function () { App.ves(b.dataset.ves); });
       });
 
-      lligaInstallar();
+      Installa.pinta();
       lligaAvisos();
     }
 

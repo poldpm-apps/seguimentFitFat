@@ -6,7 +6,7 @@
   "dir": "ltr",
   "start_url": "./",
   "scope": "./",
-  "id": "/seguimentFitFat/",
+  "id": "/seguimentFitFat/el-cos-v2",
   "display": "standalone",
   "display_override": [
     "standalone",
@@ -38,18 +38,16 @@
       "type": "image/png",
       "sizes": "512x512",
       "purpose": "maskable"
+    }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://poldpm-apps.github.io/seguimentFitFat/manifest.webmanifest?v=2"
     },
     {
-      "src": "icona.svg",
-      "type": "image/svg+xml",
-      "sizes": "any",
-      "purpose": "any"
-    },
-    {
-      "src": "icona-maskable.svg",
-      "type": "image/svg+xml",
-      "sizes": "any",
-      "purpose": "maskable"
+      "platform": "webapp",
+      "url": "https://poldpm-apps.github.io/seguimentFitFat/manifest.webmanifest"
     }
   ]
 }
