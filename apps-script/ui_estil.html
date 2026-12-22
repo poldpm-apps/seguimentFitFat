@@ -289,6 +289,13 @@ input[type="date"].entrada { min-height: 48px; }
   display: grid; justify-items: start; gap: var(--e3);
   padding: var(--e6) 0; margin-top: var(--e4); border-top: 1px solid var(--fil-fort);
 }
+/* Quan és tota la pantalla —un error abans de pintar res— no hi ha `.pagina`
+   que li faci els marges, i quedava enganxat a la vora del mòbil. */
+.vista-capsa > .estat {
+  max-width: calc(var(--amplada) - 2 * var(--e4));
+  margin-left: max(var(--e4), calc((100% - var(--amplada)) / 2 + var(--e4)));
+  margin-right: var(--e4);
+}
 .estat .ic-g { color: var(--t3); }
 .estat h2 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; text-transform: none; }
 .estat p { font-size: 15px; color: var(--tinta-2); max-width: 34em; }
