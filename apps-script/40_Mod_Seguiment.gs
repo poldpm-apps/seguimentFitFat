@@ -607,6 +607,19 @@ var Seguiment = (function () {
     }
   }
 
+  /**
+   * Les sessions de les últimes setmanes, amb el just per comptar-les: el
+   * control nou se n'omple la força, el trail i les llargues tot sol.
+   */
+  function recents_(avui) {
+    if (typeof Entrenaments === 'undefined') return [];
+    try {
+      var desde = Utils.sumaDies(avui, -45);
+      return Entrenaments.sessions().filter(function (s) { return s.data >= desde; })
+        .map(function (s) { return { data: s.data, mena: s.mena, llarga: s.llarga }; });
+    } catch (err) { return []; }
+  }
+
   /** La càrrega d'una setmana, dita en una línia. Buida si no n'hi ha. */
   function liniaCarrega_(c) {
     if (!c) return '';
@@ -633,7 +646,8 @@ var Seguiment = (function () {
       /* La càrrega real de cada setmana amb control, per dilluns. Buit si
          encara no hi ha cap entrenament apuntat: la pantalla ho sap gestionar
          i no ha de saber per què. */
-      carregues: carregues_(h)
+      carregues: carregues_(h),
+      recents: recents_(avui)
     };
   }
 

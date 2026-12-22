@@ -8,6 +8,9 @@
  * pot fer cap estudi: ni veure si el pes baixa quan la càrrega puja, ni saber si
  * una setmana d'energia baixa venia d'haver fet el doble de desnivell.
  *
+ * ARA ENTREN SOLS: vegeu `45_Recull.gs`. La captura es queda per al que no
+ * passi pel rellotge ni per Gravl.
+ *
  * PER QUÈ PER CAPTURA I NO PER API. Strava en té, d'API, i seria el camí bo:
  * cada sortida entraria sola. Però des del juny del 2026 demana subscripció de
  * pagament per poder crear-hi una aplicació («A Strava subscription is a
@@ -45,10 +48,13 @@ function MODUL_ENTRENAMENTS() {
           { nom: 'minuts',          tipus: 'num'  },
           { nom: 'kcal',            tipus: 'num'  },
           { nom: 'pulsacions',      tipus: 'num'  },
-          { nom: 'font',            tipus: 'text', valors: ['captura', 'ma', 'veu'] },
+          { nom: 'font',            tipus: 'text', valors: ['captura', 'ma', 'veu', 'auto'] },
           { nom: 'notes',           tipus: 'text' },
           { nom: 'creat_el',        tipus: 'iso'  },
-          { nom: 'actualitzat_el',  tipus: 'iso'  }
+          { nom: 'actualitzat_el',  tipus: 'iso'  },
+          /* D'ON HA ENTRAT SOLA: «intervals:…» o «gravl:…». Buit si l'has posada
+             tu. Es queda encara que l'esborris: és el que fa que no torni. */
+          { nom: 'origen',          tipus: 'text' }
         ]
       },
       {
@@ -62,7 +68,7 @@ function MODUL_ENTRENAMENTS() {
           { nom: 'dilluns',         tipus: 'data' },
           { nom: 'total',           tipus: 'num'  },
           { nom: 'mitjana',         tipus: 'num'  },
-          { nom: 'font',            tipus: 'text', valors: ['captura', 'ma'] },
+          { nom: 'font',            tipus: 'text', valors: ['captura', 'ma', 'auto'] },
           { nom: 'creat_el',        tipus: 'iso'  },
           { nom: 'actualitzat_el',  tipus: 'iso'  }
         ]

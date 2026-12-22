@@ -277,7 +277,7 @@ function netejaFullPerDefecte_(ss) {
    el final d'`instalaTriggers` per què cal, i `provaAvisos` per a què serveix. */
 var PROP_HORES_AVISOS = 'COS_HORES_AVISOS';
 
-var TRIGGERS = ['triggerManteniment', 'triggerEscalfa', 'triggerSenyals', 'triggerAvisos'];
+var TRIGGERS = ['triggerManteniment', 'triggerEscalfa', 'triggerSenyals', 'triggerAvisos', 'triggerRecull'];
 
 /** Instal·la els automatismes. Esborra només els seus abans, mai els d'altri. */
 function instalaTriggers() {
@@ -297,6 +297,10 @@ function instalaTriggers() {
   /* ELS SENYALS, cada tres hores. Qui decideix si en surt cap és el
      pressupost de dos al dia —vegeu 65_Senyals.gs—, no aquesta xifra. */
   ScriptApp.newTrigger('triggerSenyals').timeBased().everyHours(3).create();
+
+  /* ELS ENTRENAMENTS, SOLS. Cada hora: la majoria de vegades no hi ha res de
+     nou i són dos segons. Sense claus no fa res. */
+  ScriptApp.newTrigger('triggerRecull').timeBased().everyHours(1).create();
 
   /* ELS AVISOS QUE DEMANIN ELS MÒDULS. Aquí n'hi ha un: el control setmanal
      del seguiment, a les sis del matí del dia que digui el full (`dia` és una

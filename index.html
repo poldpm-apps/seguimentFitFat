@@ -612,7 +612,7 @@ input[type="date"].entrada { min-height: 48px; }
 <body>
 <!-- GENERAT PER eines/construeix.mjs — NO EDITIS AQUEST FITXER.
      La font són els fitxers de apps-script/. Torna a executar npm run construeix. -->
-<script>window.MARCA_JEFE = "2026-12-22 18:39 · en curs";</script>
+<script>window.MARCA_JEFE = "2026-12-22 19:05 · en curs";</script>
 <!--
   THESIS: cada control setmanal és una carena; dotze setmanes apilades són el pols
     del cos, i la d'ara, davant i fosca, és el veredicte. Refusa el tauler de
@@ -718,7 +718,7 @@ input[type="date"].entrada { min-height: 48px; }
 
 <script>
 /* GENERAT PER eines/construeix.mjs — NO EDITIS AQUEST FITXER. */
-window.MARCA_JEFE = "2026-12-22 18:39 · en curs";
+window.MARCA_JEFE = "2026-12-22 19:05 · en curs";
 </script>
 
 <script>
@@ -3013,6 +3013,25 @@ App.registraVista('seguiment', {
       var esNou = !c;
       var v = c || { data: d.estat.avui, cinturaValida: true, forca: 0, trail: 0, trailGros: 0 };
 
+      /* ELS SET DIES D'ABANS DEL CONTROL, comptats dels entrenaments. El dia
+         del control no hi entra: es fa en dejú, i la sortida d'aquell matí
+         encara no hi és. Ja comptarà al següent, i així no se'n perd cap. */
+      function comptaSessions(data) {
+        var r = { forca: 0, trail: 0, trailGros: 0, hiHa: false };
+        (d.recents || []).forEach(function (s) {
+          var dies = Math.round((new Date(data + 'T12:00:00') - new Date(s.data + 'T12:00:00')) / 864e5);
+          if (!(dies >= 1 && dies <= 7)) return;
+          r.hiHa = true;
+          if (s.mena === 'forca') r.forca++;
+          if (s.mena === 'trail') { r.trail++; if (s.llarga) r.trailGros++; }
+        });
+        return r;
+      }
+      if (esNou) {
+        var comptat = comptaSessions(v.data);
+        v.forca = comptat.forca; v.trail = comptat.trail; v.trailGros = comptat.trailGros;
+      }
+
       var tria = function (nom, etiqueta, opcions, ara) {
         return '<div class="camp" role="group" aria-labelledby="t-' + nom + '"><span id="t-' + nom + '">' + esc(etiqueta) + '</span>' +
           '<div class="tria-fila">' + opcions.map(function (o) {
@@ -3064,6 +3083,8 @@ App.registraVista('seguiment', {
               'Sessions de força i sortides de trail de la setmana. De les sortides, quantes ' +
               'eren llargues o dures —les que et deixen buit—: aquells dies has de menjar més.' +
             '</p>' +
+            (esNou ? '<p class="menut" id="s-comptat"' + (comptat.hiHa ? '' : ' hidden') + '>' +
+              'Ja comptades: són les dels set dies d\'abans del control. Canvia-les si no quadren.</p>' : '') +
           '</div>' +
 
           tria('energia', 'Energia', ['baixa', 'normal', 'alta'], v.energia) +
@@ -3077,6 +3098,22 @@ App.registraVista('seguiment', {
           '<div class="desa-fix"><p class="camp-mal" id="s-mal" role="alert" hidden></p>' +
           '<button class="btn btn-primari btn-ple" type="submit">Desa el control</button></div>' +
         '</form>');
+
+      /* Si canvies el dia, es tornen a comptar, tret que ja les hagis tocat. */
+      if (esNou) {
+        var tocades = false;
+        var caselles = { forca: cos.querySelector('#s-forca'), trail: cos.querySelector('#s-trail'),
+                         trailGros: cos.querySelector('#s-gros') };
+        Object.keys(caselles).forEach(function (k) {
+          caselles[k].addEventListener('input', function () { tocades = true; });
+        });
+        cos.querySelector('#s-data').addEventListener('change', function (ev) {
+          if (tocades || !ev.target.value) return;
+          var n = comptaSessions(ev.target.value);
+          Object.keys(caselles).forEach(function (k) { caselles[k].value = n[k]; });
+          cos.querySelector('#s-comptat').hidden = !n.hiHa;
+        });
+      }
 
       var tries = { energia: v.energia || '', son: v.son || '', gana: v.gana || '', dieta: v.dieta || '' };
       cos.querySelectorAll('.tria-bt').forEach(function (b) {

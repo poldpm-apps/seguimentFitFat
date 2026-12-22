@@ -1744,7 +1744,7 @@ console.log('\nNotificacions: totes han de portar a una pantalla que existeixi')
      «Revisió setmanal», «Banc», «Demà». Es comprova que cadascun comenci per
      un apartat de debò —el nom d'un mòdul o d'una pantalla de l'app. */
   const APARTATS = ['Calendari', 'Diari', 'Finances', 'Hàbits', 'Nutrició',
-                    'Tasques', 'Focus', 'Relacions', 'Memòria', 'Seguiment', 'El dia',
+                    'Tasques', 'Focus', 'Relacions', 'Memòria', 'Seguiment', 'Entrenaments', 'El dia',
                     'La setmana', 'Prova'];
   const forasters = titols.filter((t) =>
     !APARTATS.some((a) => t.titol === a || t.titol.indexOf(a + ' · ') === 0));
@@ -2229,6 +2229,86 @@ console.log("\nAvisos: les dues peces de Firebase, l'una darrere l'altra");
   cal('la de missatgeria espera la principal',
       /return guio\(SDK \+ 'firebase-app-compat\.js'\);\s*\}\)\s*\.then\(function \(\) \{ return guio\(SDK \+ 'firebase-messaging-compat\.js'\)/.test(not));
   cal('i un intent fallit es pot repetir', /carregant = null;\s*throw err;/.test(not));
+}
+
+// ------------------------------------------------ els entrenaments entren sols
+console.log("\nEl recull: les sortides, la força i els passos, sense apuntar res");
+{
+  const ctx = carregaTotElServidor();
+  const fulls = {
+    Entrenaments: [
+      { id: 'a', data: '2026-12-19', mena: 'trail', titol: 'Tagamanent', km: 10, desnivell: 600, minuts: '', font: 'captura', origen: '' },
+      { id: 'b', data: '', mena: 'trail', titol: '(esborrada) x', km: 5, origen: 'intervals:i9' }
+    ],
+    EntrenamentsPassos: [{ id: 'p', dilluns: '2026-12-07', total: 70000, mitjana: 10000, font: 'ma' }]
+  };
+  let n = 0, enviats = [], ara = Date.parse('2026-12-22T10:00:00Z');
+  const props = { INTERVALS_CLAU: 'ci', GRAVL_CLAU: 'cg' }, crides = [];
+  ctx.Log = { info() {}, avis() {}, error() {} };
+  ctx.Date = class extends Date { constructor(...a) { if (a.length) super(...a); else super(ara); } static now() { return ara; } };
+  ctx.Dades = {
+    invalida() {}, capcalera: () => ['origen'],
+    llegeix: (f) => fulls[f].map((x) => ({ ...x })),
+    actualitza: (f, id, c) => Object.assign(fulls[f].find((x) => x.id === id), c),
+    insereixMoltes: (f, l) => l.forEach((x) => fulls[f].push({ id: 'n' + (++n), ...x })),
+    desa: (f, o, k) => { const h = fulls[f].find((x) => k.every((c) => x[c] === o[c])); if (h) Object.assign(h, o); else fulls[f].push({ id: 'n' + (++n), ...o }); }
+  };
+  ctx.Notifica = { envia: (t, c) => enviats.push(c) };
+  ctx.PropertiesService = { getScriptProperties: () => ({
+    getProperty: (k) => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; }, deleteProperty: (k) => { delete props[k]; } }) };
+  ctx.Utilities.base64Encode = (x) => Buffer.from(x).toString('base64');
+  ctx.Utilities.formatDate = (d) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(d);
+  let gravlCodi = 200;
+  ctx.UrlFetchApp = { fetch: (url, o) => {
+    crides.push([url, o.headers.Authorization]);
+    let codi = 200, cos;
+    if (url.includes('gravl')) {
+      codi = gravlCodi;
+      cos = { items: [
+        { id: 'g1', name: 'Push Day', startDate: '2026-12-17T23:30:00Z', durationMinutes: 62, type: 'custom', calories: 410 },
+        { id: 'g2', name: 'Run', startDate: '2026-12-18T10:00:00Z', durationMinutes: 30, type: 'external' }], hasNextPage: false };
+    } else if (url.includes('wellness')) {
+      cos = [{ id: '2026-12-07', steps: 1 }, { id: '2026-12-14', steps: 8000 }, { id: '2026-12-15', steps: 10000 }, { id: '2026-12-22', steps: 300 }];
+    } else {
+      cos = [
+        { id: 'i1', type: 'TrailRun', name: 'Tarda', start_date_local: '2026-12-19T09:00:00', distance: 10240, total_elevation_gain: 612.4, moving_time: 5400, average_heartrate: 148 },
+        { id: 'i2', type: 'Run', name: 'Ter', start_date_local: '2026-12-20T09:00:00', distance: 8000, total_elevation_gain: 100, moving_time: 2700 },
+        { id: 'i3', type: 'Ride', name: 'Bici', start_date_local: '2026-12-16T09:00:00', distance: 40000, total_elevation_gain: 500, moving_time: 6000 },
+        { id: 'i4', type: 'WeightTraining', name: 'Força', start_date_local: '2026-12-18T00:30:00', moving_time: 3600 },
+        { id: 'i9', type: 'Run', name: 'x', start_date_local: '2026-12-13T09:00:00', distance: 5000, moving_time: 1800 },
+        { id: 'i5', source: 'STRAVA' }];
+    }
+    return { getResponseCode: () => codi, getContentText: () => JSON.stringify(cos) };
+  } };
+  const r = ctx.Recull.fes();
+  const E = fulls.Entrenaments, per = (o) => E.find((x) => x.origen === o);
+  cal('entren la sortida, la força i la bicicleta, i prou', r.noves === 3 && E.length === 5, JSON.stringify(r));
+  cal("la que ja havies apuntat s'aprofita i només se n'omplen els buits",
+      E[0].origen === 'intervals:i1' && E[0].titol === 'Tagamanent' && E[0].km === 10 && E[0].minuts === 90 && E[0].pulsacions === 148);
+  cal("la que vas esborrar no torna", E.filter((x) => x.origen === 'intervals:i9').length === 1 && E[1].data === '');
+  cal("la força de mitjanit és del dia d'aquí, no del de Greenwich", per('gravl:g1').data === '2026-12-18');
+  cal('la mateixa força pel rellotge no es duplica, ni el que Gravl importa', !per('intervals:i4') && !per('gravl:g2'));
+  cal('la bicicleta no compta com a km-esforç', per('intervals:i3').km === null && /40 km/.test(per('intervals:i3').notes));
+  const P = fulls.EntrenamentsPassos;
+  cal("els passos: avui no compta, i els que has posat tu no es toquen",
+      P.length === 2 && P[0].total === 70000 && P[1].total === 18000 && P[1].mitjana === 9000, JSON.stringify(P));
+  const abans = JSON.stringify(fulls);
+  const r2 = ctx.Recull.fes();
+  cal('tornar-hi no canvia res', r2.noves === 0 && r2.omplertes === 0 && r2.passos === 0 && JSON.stringify(fulls) === abans);
+  cal('cada clau va només al seu lloc', crides.every(([u, a]) => u.startsWith('https://api.gravl.ai/') ? a === 'Bearer cg'
+      : u.startsWith('https://intervals.icu/') && a === 'Basic ' + Buffer.from('API_KEY:ci').toString('base64')));
+
+  gravlCodi = 401;
+  const r3 = ctx.Recull.fes();
+  cal("si una font falla, l'altra segueix i encara no es molesta", /caducat/.test(r3.errors.Gravl) && !enviats.length);
+  ara += 25 * 3600e3; ctx.Recull.fes(); ctx.Recull.fes();
+  cal("si dura un dia, s'avisa un sol cop", enviats.length === 1, enviats.length);
+  gravlCodi = 200; ctx.Recull.fes();
+  cal("i quan torna a anar, s'oblida", !('RECULL_FALLA_GRAVL' in props));
+
+  delete props.INTERVALS_CLAU; delete props.GRAVL_CLAU;
+  const quantes = crides.length;
+  cal('sense claus no surt a la xarxa', ctx.Recull.fes().noves === 0 && crides.length === quantes);
 }
 
 console.log(falles ? '\n' + falles + ' falla(des).\n' : '\nTot correcte.\n');

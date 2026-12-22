@@ -56,6 +56,7 @@ git push             # publica la PANTALLA a GitHub Pages
 |---|---|
 | el dia del control (diumenge), cap a les 6:00 | l'avís del control setmanal, si encara no l'has fet |
 | cada 3 hores | els senyals |
+| cada hora | el recull: sortides, força i passos entren sols (`45_Recull.gs`). Posa les claus, executa `provaRecull()` —no escriu res— i després `instalaTriggers()` |
 | cada 10 minuts | prepara les pantalles perquè s'obrin ràpid |
 | cada dia a les 3 | manteniment: registre i estructura del full |
 
@@ -69,6 +70,8 @@ Mai al codi ni al repositori.
 | Propietat | Per a què |
 |---|---|
 | `ID_FULL` | el full de càlcul; la posa `configura()` |
+| `INTERVALS_CLAU` | les sortides i els passos del rellotge, a través d'Intervals.icu (Settings → Developer Settings → API Key) |
+| `GRAVL_CLAU` | les sessions de força de Gravl; caduca com a molt al cap d'un any |
 | `CLAU_ACCES` | la clau de la pantalla; la posa `generaClauAcces()` |
 | `CLAU_IA` | Gemini: la lectura de les fotos, l'entrenador i les captures de Strava |
 | `FIREBASE_COMPTE` | els avisos al mòbil |

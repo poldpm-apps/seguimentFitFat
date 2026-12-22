@@ -167,7 +167,8 @@ export function dades(AVUI, menys) {
       cintura: 'Matí, en dejú, dret i relaxat. Expiració normal —ni buidar pulmons ni contreure—. Cinta al melic, sense estrènyer.',
       fotos: 'Mateix lloc, mateixa llum, mateixa hora, mateixa roba.'
     },
-    carregues
+    carregues,
+    recents: sessions.filter((x) => x.data <= AVUI).map((x) => ({ data: x.data, mena: x.mena, llarga: x.llarga }))
   });
 
   // ------------------------------------------------------------------ inici
