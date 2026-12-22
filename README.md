@@ -73,6 +73,7 @@ Mai al codi ni al repositori.
 | `INTERVALS_CLAU` | les sortides i els passos del rellotge, a través d'Intervals.icu (Settings → Developer Settings → API Key) |
 | `GRAVL_CLAU` | les sessions de força de Gravl; caduca com a molt al cap d'un any |
 | `CLAU_ACCES` | la clau de la pantalla; la posa `generaClauAcces()` |
+| `CLAU_WIDGET` | la clau de l'enllaç del widget, que només llegeix un resum; la posa `enllacWidget()` (`70_Widget.gs`) |
 | `CLAU_IA` | Gemini: la lectura de les fotos, l'entrenador i les captures de Strava |
 | `FIREBASE_COMPTE` | els avisos al mòbil |
 
