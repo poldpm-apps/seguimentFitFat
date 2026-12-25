@@ -9,7 +9,7 @@ web
 ## Users
 
 Una sola persona: en Pol del Pozo, mestre de 2n de primària a Vic, que corre per
-muntanya (trail) i fa força. L'app és seva i de ningú més. La fa servir **gairebé
+muntanya (trail), va amb bicicleta gravel, pedala al rodet i fa força. L'app és seva i de ningú més. La fa servir **gairebé
 sempre des del mòbil**: el diumenge al matí, en dejú i abans d'esmorzar, per fer
 el control setmanal; i durant la setmana, per apuntar una sortida o passar la
 captura de Strava. L'escriptori, de tant en tant.
@@ -17,7 +17,7 @@ captura de Strava. L'escriptori, de tant en tant.
 ## Product Purpose
 
 El cos i el que hi fa, en una sola app amb dues pantalles. El **control setmanal**
-mesura el cos (pes, cintura, força, trail, energia, son, gana, dieta, fotos); els
+mesura el cos (pes, cintura, força, trail, bici, energia, son, gana, dieta, fotos); els
 **entrenaments** són el que l'explica (km-esforç, desnivell, sessions, passos).
 El control llegeix la càrrega de la setmana dels entrenaments: per això van junts.
 
@@ -30,7 +30,8 @@ sàpiga en comptes de fer-les servir de galeria.
 
 No és una app de fitness amb anells i ratxes. És el quadern d'una persona que
 mesura el cos a poc a poc i l'explica amb el desnivell que hi ha posat. La xifra
-que ho resumeix tot és el **km-esforç** (km + desnivell ÷ 100), i el veredicte de
+que ho resumeix tot és el **km-esforç** (trail: km + desnivell ÷ 100;
+gravel: km ÷ 3 + desnivell ÷ 100; rodet: minuts ÷ 10), i el veredicte de
 la setmana surt de regles fixes, no d'una IA.
 
 ## Operating Context
@@ -49,14 +50,14 @@ la setmana surt de regles fixes, no d'una IA.
 ## Capabilities and Constraints
 
 - **Seguiment**: control setmanal (pes, cintura amb opció «no és de fiar», força,
-  trail, llargues, energia, son, gana, dieta, notes); veredicte i avisos de regles;
-  quatre xifres de primera (pes, cintura, força, trail); la càrrega de la setmana
+  trail, bici, llargues, energia, son, gana, dieta, notes); veredicte i avisos de regles;
+  cinc xifres de primera (pes, cintura, força, trail, bici); la càrrega de la setmana
   del control; gràfiques de pes i cintura; comentari de l'entrenador (IA, amb els
   vuit últims controls, la fase i el pla); fotos frontal/perfil/esquena al Drive,
   **amagades per defecte**, amb la lectura de la IA comparant la més antiga amb
   l'actual de cada angle; històric de controls.
 - **Entrenaments**: setmana amb navegació, km-esforç, sessions, km, desnivell,
-  temps; passos setmanals; gràfica de dotze setmanes; llista de sessions; apuntar a
+  temps; el mateix per esport; passos setmanals; gràfica de dotze setmanes; llista de sessions; apuntar a
   mà (mena, títol, km, desnivell, minuts, kcal, pulsacions, notes); importar
   captura (Strava, app de força, passos) que no escriu fins que es confirma.
 - La resposta de la IA es pot tallar: es reintenta i, si encara es talla, la

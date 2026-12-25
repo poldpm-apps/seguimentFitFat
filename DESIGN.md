@@ -142,8 +142,8 @@ registre.
 
 - **Veredicte** 38/600, la frase que has vingut a llegir.
 - **Títol de pantalla** 30/600.
-- **Xifres** 44/500 per a les quatre del control (pes, cintura, força, trail:
-  totes iguals); 60/500 per a la càrrega d'entrenaments; 24/600 per a les dades
+- **Xifres** 44/500 per a les cinc del control (pes, cintura, força, trail,
+  bici: totes iguals); 60/500 per a la càrrega d'entrenaments; 24/600 per a les dades
   de segona fila.
 - **Gravat** 12/600, versaletes amb 0,14em d'espai: etiquetes, capçaleres de
   secció i números de catàleg (`CTRL 041`). És l'únic lloc on es fa servir
@@ -158,8 +158,8 @@ registre.
   s'obre amb un filet fort (`#0d191e`) i un `seccio-cap` amb el títol en gravat
   a l'esquerra i un comentari a la dreta; les files se separen amb filet prim
   (`#9fb4bb`).
-- Quatre xifres en graella de 2×2 al mòbil i 4 en línia a partir de 420 px,
-  separades per filets verticals.
+- Les cinc xifres del control en dues files, separades per filets verticals: el
+  cos a dalt (pes, cintura) i a sota el que ha fet (força, trail, bici).
 - Les gràfiques SVG (carenes i dotze setmanes) tenen un màxim de 480 px perquè
   la lletra del dibuix no s'escali a l'escriptori.
 - Una sola escala d'espai: 4 · 8 · 12 · 16 · 24 · 32 · 48 px.
@@ -196,6 +196,8 @@ gràfiques.
 - **Full** (modal): puja des de baix al mòbil i surt al mig a l'escriptori;
   capçalera enganxada; el botó de desar enganxat a peu (`.desa-fix`); errors al
   costat del camp en ocre; Escape tanca, el focus no s'escapa i torna on era.
+- **Per esport** (`.esport`): una fila per esport de la setmana, amb el que aporta a
+  la càrrega a la dreta; la força hi posa minuts.
 - **Triar una de tres** (`.tria-fila`): una regla amb tres trams; el triat ple de
   tinta.
 - **Fotos**: sempre amagades en entrar; «N FOTOS · AMAGADES» i «Ensenya-les»; la
@@ -206,7 +208,7 @@ gràfiques.
 
 - **Fes** que el que és vell sigui clar i el que és d'ara, fosc.
 - **Fes** servir filets i alineació per separar; un filet fort obre cada secció.
-- **Fes** que les quatre xifres del control pesin igual; el trail no és secundari.
+- **Fes** que les cinc xifres del control pesin igual; el trail i la bici no són secundaris.
 - **Fes** servir el número de catàleg (`CTRL nnn`) com a nom d'un control.
 - **No** inventis dades als dibuixos: si no n'hi ha, la línia és plana.
 - **No** facis servir targetes arrodonides, ombres, degradats, anells ni ratxes.

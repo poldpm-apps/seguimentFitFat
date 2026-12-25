@@ -48,6 +48,16 @@ App.registraVista('entrenaments', {
       return Math.round(Number(n) || 0).toLocaleString('ca-ES');
     }
 
+    /* ELS ESPORTS, en un sol lloc: com es diuen aquí i al formulari. */
+    var MENES = [['trail', 'Trail'], ['gravel', 'Gravel'], ['rodet', 'Rodet'], ['forca', 'Força'], ['altre', 'Altre']];
+    function nomMena(m) {
+      var t = MENES.filter(function (x) { return x[0] === m; })[0];
+      return (t ? t[1] : 'Altre').toLowerCase();
+    }
+    function senseTitol(m) {
+      return m === 'forca' ? 'Força' : m === 'rodet' ? 'Rodet' : m === 'gravel' ? 'Sortida en bici' : 'Sortida';
+    }
+
     // ------------------------------------------------------------ capçalera
     function capcalera() {
       var s = d.setmana;
@@ -87,19 +97,19 @@ App.registraVista('entrenaments', {
           '<section class="carrega-gran" data-dura="' + (s.dura ? '1' : '0') + '" aria-label="La càrrega de la setmana">' +
             '<p class="gravat">La càrrega' + (s.dura ? ' · setmana dura' : '') + '</p>' +
             '<p class="n">' + coma(s.kmEsforc, 1) + '<small>km-esforç</small></p>' +
-            '<p class="menut formula">km + desnivell ÷ 100. Sis quilòmetres amb mil de ' +
-              'desnivell són 16; dos de plans, 2.</p>' +
+            '<p class="menut formula">Trail: km + desnivell ÷ 100<br>Gravel: km ÷ 3 + desnivell ÷ 100<br>' +
+              'Rodet: minuts ÷ 10<br>La força compta en sessions i temps</p>' +
           '</section>' +
           '<div class="dades">' +
-            cel('Sessions', s.sessions, '', (s.trail ? s.trail + ' trail' : '') +
-                (s.trail && s.forca ? ' · ' : '') + (s.forca ? s.forca + ' força' : '')) +
+            cel('Sessions', s.sessions, '', '') +
             cel('Quilòmetres', coma(s.km, 1), 'km', '') +
             cel('Desnivell', mil(s.desnivell), 'm', s.llargues
                 ? s.llargues + (s.llargues === 1 ? ' de llarga' : ' de llargues') : '') +
             cel('Temps', hores(s.minuts) || '—', '', '') +
           '</div>' +
 
-          passosFitxa(s) +
+          perEsport(s) +
+          passosFitxa(s, esAquesta) +
           corba() +
           llista(s) +
 
@@ -116,19 +126,41 @@ App.registraVista('entrenaments', {
         (sota ? '<p class="s">' + esc(sota) + '</p>' : '') + '</div>';
     }
 
+    // ---------------------------------------------------------- per esport
+    /* CADA ESPORT A LA SEVA FILA. Cinquanta quilòmetres en bici i deu a peu
+       sumats fan seixanta de no se sap què: el total és a dalt, i aquí es veu
+       de què està fet. A la dreta, el que aporta a la càrrega; la força, que
+       no té km-esforç, hi posa els minuts. */
+    function perEsport(s) {
+      var l = s.esports || [];
+      if (!l.length) return '';
+      return '<section class="seccio" aria-label="Per esport">' +
+        '<div class="seccio-cap"><h2>Per esport</h2><span class="gravat">' +
+          (l.length === 1 ? '1 esport' : l.length + ' esports') + '</span></div>' +
+        '<ul class="esports">' + l.map(function (e) {
+          return '<li class="esport"><span class="t">' + esc(e.mena === 'altre' ? 'Altres' : MENES.filter(function (m) { return m[0] === e.mena; })[0][1]) + '</span>' +
+            '<span class="ke">' + (e.kmEsforc ? coma(e.kmEsforc, 1) + '<small>km-e</small>'
+              : (e.minuts ? Math.round(e.minuts) : '—') + '<small>min</small>') + '</span>' +
+            '<span class="m">' + esc([e.sessions + (e.sessions === 1 ? ' sessió' : ' sessions'),
+              e.km ? coma(e.km, 1) + ' km' : '',
+              e.desnivell ? mil(e.desnivell) + ' m D+' : '',
+              e.minuts && e.kmEsforc ? hores(e.minuts) : ''].filter(Boolean).join(' · ')) + '</span></li>';
+        }).join('') + '</ul></section>';
+    }
+
     // -------------------------------------------------------------- passos
     /* A LA SEVA FILA I NO BARREJATS AMB LA CÀRREGA. Els passos no són
        entrenament: són el que es mou la resta del dia, i justament per això
        valen —dues setmanes amb la mateixa càrrega i vint mil passos de
        diferència no són la mateixa setmana—. */
-    function passosFitxa(s) {
+    function passosFitxa(s, enCurs) {
       if (!s.passos) {
         return '<button class="passos passos-buit" data-passos="1" aria-haspopup="dialog">' +
           '<span><span class="gravat">Passos</span>&nbsp; encara no n\'hi ha d\'aquesta setmana</span>' +
           '<span class="accio">Afegeix-los</span></button>';
       }
       return '<button class="passos" data-passos="1" aria-haspopup="dialog">' +
-        '<span><span class="gravat">Passos</span>&nbsp; <b>' + esc(mil(s.passos.total)) + '</b> en set dies</span>' +
+        '<span><span class="gravat">Passos</span>&nbsp; <b>' + esc(mil(s.passos.total)) + '</b> ' + (enCurs ? 'fins ara' : 'en set dies') + '</span>' +
         '<span><b>' + esc(mil(s.passos.mitjana)) + '</b> al dia</span>' +
       '</button>';
     }
@@ -203,10 +235,10 @@ App.registraVista('entrenaments', {
         '<div class="seccio-cap"><h2>Sessions</h2><span class="gravat">' + ordre.length +
           (ordre.length === 1 ? ' sessió' : ' sessions') + '</span></div>' +
         '<ul class="sessions">' + ordre.map(function (x) {
-          var menaNom = x.mena === 'forca' ? 'força' : x.mena === 'trail' ? 'trail' : 'altre';
+          var menaNom = nomMena(x.mena);
           return '<li><button class="sessio" data-obre="' + esc(x.id) + '"' + (x.llarga ? ' data-llarga="1"' : '') + ' aria-haspopup="dialog">' +
             '<span class="gravat">' + esc(curta(x.data) + ' · ' + menaNom + (x.llarga ? ' · llarga' : '')) + '</span>' +
-            '<span class="t">' + esc(x.titol || (x.mena === 'forca' ? 'Força' : 'Sortida')) + '</span>' +
+            '<span class="t">' + esc(x.titol || senseTitol(x.mena)) + '</span>' +
             '<span class="m">' + esc([x.km ? coma(x.km, 1) + ' km' : '',
                x.desnivell ? mil(x.desnivell) + ' m D+' : '',
                x.minuts ? hores(x.minuts) : ''].filter(Boolean).join(' · ') || 'sense xifres') + '</span>' +
@@ -285,7 +317,7 @@ App.registraVista('entrenaments', {
             return '<div class="prop' + (s.dubtosa ? ' prop-dubte' : '') + '">' +
               '<label class="prop-cap">' +
                 '<input type="checkbox" data-tria="' + i + '"' + (s.data ? ' checked' : '') + '>' +
-                '<span><b>' + esc(s.titol || (s.mena === 'forca' ? 'Força' : 'Sortida')) + '</b>' +
+                '<span><b>' + esc(s.titol || senseTitol(s.mena)) + '</b>' +
                 '<span class="menut">' + esc([
                     s.km ? coma(s.km, 1) + ' km' : '',
                     s.desnivell ? Math.round(s.desnivell) + ' m D+' : '',
@@ -394,7 +426,7 @@ App.registraVista('entrenaments', {
             '<input class="entrada" id="e-data" type="date" value="' + esc(v.data) + '" required></div>' +
 
           '<div class="camp" role="group" aria-labelledby="e-mena"><span id="e-mena">Mena</span><div class="tria-fila">' +
-            [['trail', 'Trail'], ['forca', 'Força'], ['altre', 'Altre']].map(function (m) {
+            MENES.map(function (m) {
               return '<button type="button" class="tria-bt" data-mena="' + m[0] + '"' +
                 ' aria-pressed="' + (v.mena === m[0] ? 'true' : 'false') + '">' + m[1] + '</button>';
             }).join('') + '</div></div>' +
@@ -415,7 +447,7 @@ App.registraVista('entrenaments', {
                 'inputmode="numeric" value="' + esc(String(val(v.minuts))) + '"></div>' +
           '</div>' +
           '<p class="menut" style="margin-top:calc(-1 * var(--e2))">El desnivell és el ' +
-            'positiu, el que has pujat. És el que fa que una sortida compti el que compta.</p>' +
+            'positiu, el que has pujat. Al rodet compten els minuts: ni els quilòmetres ni el desnivell hi sumen.</p>' +
 
           /* EL QUE DIU EL RELLOTGE, PER SI EL VOLS GUARDAR. No compta per a
              la càrrega, però ja hi era al full i el formulari no el deixava

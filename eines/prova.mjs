@@ -1383,6 +1383,23 @@ console.log('\nEntrenaments: dues sortides no són dues sortides');
   cal('una sessió de força sense km ni desnivell no en té',
       dos.kmEsforc({ km: null, desnivell: null }) === null);
 
+  /* LA BICICLETA, AMB LA MATEIXA MONEDA. */
+  cal('gravel: un quilòmetre en val un terç, i pujar costa igual',
+      dos.kmEsforc({ mena: 'gravel', km: 48, desnivell: 300 }) === 19);
+  cal('rodet: compta l\'estona, i els quilòmetres virtuals no',
+      dos.kmEsforc({ mena: 'rodet', km: 30, desnivell: 400, minuts: 45 }) === 4.5 &&
+      dos.kmEsforc({ mena: 'rodet', km: 30 }) === null);
+  const barreja = munta([
+    s('2026-07-20', 'trail', 'T', 10, 200, 70), s('2026-07-21', 'gravel', 'G', 48, 300, 136),
+    s('2026-07-22', 'rodet', 'R', 30, 400, 45), s('2026-07-23', 'forca', 'F', '', '', 50)
+  ]).E.setmana('2026-07-20');
+  cal('una setmana amb tots quatre els suma, i cap no és «altres»',
+      barreja.sessions === 4 && barreja.altres === 0 && barreja.bici === 2 && barreja.kmEsforc === 35.5 &&
+      barreja.km === 58 && barreja.desnivell === 500 && barreja.minuts === 301, JSON.stringify(barreja));
+  cal('i els separa per esport',
+      barreja.esports.map((x) => x.mena + x.kmEsforc).join() === 'trail12,gravel19,rodet4.5,forca0', JSON.stringify(barreja.esports));
+  cal('una sortida llarga en bici també és de les que buiden', barreja.llargues === 2);
+
   /* LA SETMANA, QUE ÉS ON ES VEIA EL FORAT. Quatre sortides planes contra tres
      amb desnivell: amb el número de sortides la primera setmana guanya. */
   const planes = munta([
@@ -1600,9 +1617,10 @@ console.log('\nSeguiment: la pantalla diu el que ha de dir');
       /xifra\('Cintura'/.test(v) && /xifra\('Força'/.test(v));
   cal('i ja no penja com a lletra petita de la força',
       !/cur\.trail \+ ' trail'/.test(v));
-  cal('i quatre columnes no s\'escanyen al mòbil',
-      /\.seg-xifres \{ display: grid; grid-template-columns: repeat\(2, 1fr\)/.test(e) &&
-      /min-width: 420px\) \{ \.seg-xifres \{ grid-template-columns: repeat\(4, 1fr\)/.test(e));
+  cal('la bici també hi té la seva', /xifra\('Bici'/.test(v));
+  cal('i les cinc no s\'escanyen al mòbil: dues a dalt i tres a sota',
+      /\.seg-xifres \{ display: grid; grid-template-columns: repeat\(6, 1fr\)/.test(e) &&
+      /\.xifra:nth-child\(-n\+2\) \{ grid-column: span 3/.test(e));
 }
 
 
@@ -2228,7 +2246,10 @@ console.log("\nEl recull: les sortides, la força i els passos, sense apuntar re
   const fulls = {
     Entrenaments: [
       { id: 'a', data: '2026-12-19', mena: 'trail', titol: 'Tagamanent', km: 10, desnivell: 600, minuts: '', font: 'captura', origen: '' },
-      { id: 'b', data: '', mena: 'trail', titol: '(esborrada) x', km: 5, origen: 'intervals:i9' }
+      { id: 'b', data: '', mena: 'trail', titol: '(esborrada) x', km: 5, origen: 'intervals:i9' },
+      { id: 'v1', data: '2026-10-04', mena: 'altre', titol: 'Bici vella', km: '', desnivell: '', minuts: 90, font: 'auto', notes: '30 km i 250 m de desnivell', origen: 'intervals:v1' },
+      { id: 'v2', data: '2026-10-05', mena: 'altre', titol: 'Rodillo', km: '', desnivell: '', minuts: 40, font: 'auto', notes: '20 km', origen: 'intervals:v2' },
+      { id: 'v3', data: '2026-10-06', mena: 'altre', titol: 'Natació', km: '', desnivell: '', minuts: 30, font: 'auto', notes: '1 km', origen: 'intervals:v3' }
     ],
     EntrenamentsPassos: [{ id: 'p', dilluns: '2026-12-07', total: 70000, mitjana: 10000, font: 'ma' }]
   };
@@ -2237,7 +2258,7 @@ console.log("\nEl recull: les sortides, la força i els passos, sense apuntar re
   ctx.Log = { info() {}, avis() {}, error() {} };
   ctx.Date = class extends Date { constructor(...a) { if (a.length) super(...a); else super(ara); } static now() { return ara; } };
   ctx.Dades = {
-    invalida() {}, capcalera: () => ['origen'],
+    invalida() {}, capcalera: () => ['origen', 'bici'],
     llegeix: (f) => fulls[f].map((x) => ({ ...x })),
     actualitza: (f, id, c) => Object.assign(fulls[f].find((x) => x.id === id), c),
     insereixMoltes: (f, l) => l.forEach((x) => fulls[f].push({ id: 'n' + (++n), ...x })),
@@ -2267,18 +2288,29 @@ console.log("\nEl recull: les sortides, la força i els passos, sense apuntar re
         { id: 'i4', type: 'WeightTraining', name: 'Força', start_date_local: '2026-12-18T00:30:00', moving_time: 3600 },
         { id: 'i9', type: 'Run', name: 'x', start_date_local: '2026-12-13T09:00:00', distance: 5000, moving_time: 1800 },
         { id: 'i5', source: 'STRAVA' }].concat(extra);
+      if (/oldest=2026-10-04/.test(url)) cos = [
+        { id: 'v1', type: 'Ride', name: 'Bici', start_date_local: '2026-10-04T09:00:00', distance: 30000, total_elevation_gain: 250, moving_time: 5400 },
+        { id: 'v2', type: 'Ride', trainer: true, name: 'Bici', start_date_local: '2026-10-05T09:00:00', distance: 20000, moving_time: 2400 },
+        { id: 'v3', type: 'Swim', name: 'Natació', start_date_local: '2026-10-06T09:00:00', distance: 1000, moving_time: 1800 }];
     }
     return { getResponseCode: () => codi, getContentText: () => JSON.stringify(cos) };
   } };
   const r = ctx.Recull.fes();
   const E = fulls.Entrenaments, per = (o) => E.find((x) => x.origen === o);
-  cal('entren la sortida, la força i la bicicleta, i prou', r.noves === 3 && E.length === 5, JSON.stringify(r));
+  cal('entren la sortida, la força i la bicicleta, i prou', r.noves === 3 && E.length === 8, JSON.stringify(r));
   cal("la que ja havies apuntat s'aprofita i només se n'omplen els buits",
       E[0].origen === 'intervals:i1' && E[0].titol === 'Tagamanent' && E[0].km === 10 && E[0].minuts === 90 && E[0].pulsacions === 148);
   cal("la que vas esborrar no torna", E.filter((x) => x.origen === 'intervals:i9').length === 1 && E[1].data === '');
   cal("la força de mitjanit és del dia d'aquí, no del de Greenwich", per('gravl:g1').data === '2026-12-18');
   cal('la mateixa força pel rellotge no es duplica, ni el que Gravl importa', !per('intervals:i4') && !per('gravl:g2'));
-  cal('la bicicleta no compta com a km-esforç', per('intervals:i3').km === null && /40 km/.test(per('intervals:i3').notes));
+  cal('la bicicleta entra com a gravel, amb els quilòmetres i el desnivell',
+      per('intervals:i3').mena === 'gravel' && per('intervals:i3').km === 40 && per('intervals:i3').desnivell === 500 && per('intervals:i3').notes === '');
+  const vella = (id) => E.find((x) => x.id === id);
+  cal("la bici d'abans deixa de ser «altre» i recupera les xifres",
+      vella('v1').mena === 'gravel' && vella('v1').km === 30 && vella('v1').desnivell === 250 && vella('v1').notes === '' && vella('v1').titol === 'Bici vella', JSON.stringify(vella('v1')));
+  cal('la feta sobre el rodet és rodet, i els seus quilòmetres es queden a les notes',
+      vella('v2').mena === 'rodet' && vella('v2').km === '' && vella('v2').notes === '20 km', JSON.stringify(vella('v2')));
+  cal("el que no és bici no es toca, i això no es torna a fer", vella('v3').mena === 'altre' && 'RECULL_BICI_AMB_NOM' in props);
   const P = fulls.EntrenamentsPassos;
   cal("els passos: avui no compta, i els que has posat tu no es toquen",
       P.length === 2 && P[0].total === 70000 && P[1].total === 18000 && P[1].mitjana === 9000, JSON.stringify(P));

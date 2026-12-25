@@ -399,12 +399,13 @@ input[type="date"].entrada { min-height: 48px; }
 
 /* LES QUATRE XIFRES, TOTES DEL MATEIX PES. Dues per fila al mòbil, quatre
    quan n'hi caben. */
-.seg-xifres { display: grid; grid-template-columns: repeat(2, 1fr); margin-top: var(--e5); border-top: 1px solid var(--fil-fort); }
-@media (min-width: 420px) { .seg-xifres { grid-template-columns: repeat(4, 1fr); } }
+/* DUES I TRES: el cos a dalt, i a sota el que ha fet. */
+.seg-xifres { display: grid; grid-template-columns: repeat(6, 1fr); margin-top: var(--e5); border-top: 1px solid var(--fil-fort); }
+.seg-xifres .xifra { grid-column: span 2; }
+.seg-xifres .xifra:nth-child(-n+2) { grid-column: span 3; }
 .xifra { padding: var(--e4) var(--e3) var(--e4) 0; border-bottom: 1px solid var(--fil); min-width: 0; }
 .xifra + .xifra { padding-left: var(--e4); border-left: 1px solid var(--fil); }
 .seg-xifres .xifra:nth-child(3) { padding-left: 0; border-left: 0; }
-@media (min-width: 420px) { .seg-xifres .xifra:nth-child(3) { padding-left: var(--e4); border-left: 1px solid var(--fil); } }
 .xifra-gran { display: flex; align-items: baseline; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
 .xifra-n { font-size: 44px; font-weight: 500; letter-spacing: -.03em; line-height: 1; }
 .xifra-u { font-size: 15px; font-weight: 500; color: var(--tinta-2); }
@@ -506,6 +507,15 @@ input[type="date"].entrada { min-height: 48px; }
 .dada .v { font-size: 24px; font-weight: 600; letter-spacing: -.01em; margin-top: 2px; }
 .dada .v small { font-size: 14px; font-weight: 500; color: var(--tinta-2); margin-left: 2px; }
 .dada .s { font-size: 14px; color: var(--tinta-2); }
+
+.esport {
+  display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px var(--e3);
+  padding: var(--e3) 0; border-bottom: 1px solid var(--fil);
+}
+.esport .t { font-size: 17px; font-weight: 600; }
+.esport .ke { grid-column: 2; font-size: 17px; font-weight: 600; text-align: right; }
+.esport .ke small { font-size: 14px; font-weight: 500; color: var(--tinta-2); margin-left: 3px; }
+.esport .m { grid-column: 1 / -1; font-size: 14px; color: var(--tinta-2); }
 
 .passos {
   width: 100%; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: var(--e2);

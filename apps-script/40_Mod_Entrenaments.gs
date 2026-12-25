@@ -41,7 +41,7 @@ function MODUL_ENTRENAMENTS() {
         columnes: [
           { nom: 'id',              tipus: 'text' },
           { nom: 'data',            tipus: 'data' },
-          { nom: 'mena',            tipus: 'text', valors: ['trail', 'forca', 'altre'] },
+          { nom: 'mena',            tipus: 'text', valors: ['trail', 'gravel', 'rodet', 'forca', 'altre'] },
           { nom: 'titol',           tipus: 'text' },
           { nom: 'km',              tipus: 'num'  },
           { nom: 'desnivell',       tipus: 'num'  },
@@ -104,9 +104,10 @@ function MODUL_ENTRENAMENTS() {
     einesIA: [{
       nom: 'consulta_entrenaments',
       descripcio: 'Retorna els entrenaments fets, amb quilòmetres, desnivell, minuts i ' +
-                  'quilòmetres d\'esforç (km + desnivell/100), del més recent al més antic. ' +
+                  'quilòmetres d\'esforç, del més recent al més antic. Fa trail, bicicleta ' +
+                  'gravel, rodet (bicicleta interior) i força. ' +
                   'Fes-la servir per a qualsevol pregunta sobre què ha entrenat: quant ha ' +
-                  'corregut, quant desnivell porta, quina va ser la sortida més dura.',
+                  'corregut o pedalat, quant desnivell porta, quina va ser la sortida més dura.',
       esquema: {
         type: 'object',
         properties: {
@@ -121,13 +122,14 @@ function MODUL_ENTRENAMENTS() {
       nom: 'apunta_entrenament',
       descripcio: 'Apunta un entrenament: «he fet 6 quilòmetres i mil de desnivell en una ' +
                   'hora i vint», «avui he fet força, quaranta minuts». La mena és `trail` si ' +
-                  'hi ha quilòmetres o desnivell, `forca` si parla de pesos o de gimnàs.\n' +
+                  'corre o camina, `gravel` si va amb bicicleta al carrer o a la muntanya, ' +
+                  '`rodet` si pedala a casa, `forca` si parla de pesos o de gimnàs.\n' +
                   'NO s\'executa directament: genera una proposta que en Pol ha de confirmar.',
       escriu: true,
       esquema: {
         type: 'object',
         properties: {
-          mena:       { type: 'string', description: 'trail, forca o altre' },
+          mena:       { type: 'string', description: 'trail, gravel, rodet, forca o altre' },
           titol:      { type: 'string', description: 'Com en diu ell, si en diu res' },
           km:         { type: 'number', description: 'Quilòmetres, amb decimals' },
           desnivell:  { type: 'number', description: 'Metres de desnivell positiu' },
@@ -174,7 +176,32 @@ var Entrenaments = (function () {
      dades que una captura de pantalla no sempre porta. Aquesta només necessita
      dues xifres que hi són sempre, i s'entén sense explicar-la. Una mesura que
      tens tots els dies val més que una de perfecta que tens la meitat dels
-     dies. */
+     dies.
+
+     I LA BICICLETA, AMB LA MATEIXA MONEDA. Un quilòmetre d'esforç és, més o
+     menys, una quilocaloria per quilo de pes. Amb aquesta mida:
+
+       trail    km + desnivell / 100
+       gravel   km / 3 + desnivell / 100    pedalar un quilòmetre costa cap a
+                                            un terç de córrer-lo; pujar, el mateix
+       rodet    minuts / 10                 no hi ha quilòmetres ni pujades de
+                                            debò: el que compta és l'estona
+
+     Són aproximacions, com ho és la del trail, i serveixen per sumar una
+     setmana de tot plegat. La força no en té: no hi ha manera honrada de
+     passar-la a quilòmetres, i surt en sessions i minuts. */
+  var KM_GRAVEL = 3, MINUTS_RODET = 10;
+  var MENES = [
+    { id: 'trail',  nom: 'trail' },
+    { id: 'gravel', nom: 'gravel' },
+    { id: 'rodet',  nom: 'rodet' },
+    { id: 'forca',  nom: 'força' },
+    { id: 'altre',  nom: 'altres' }
+  ];
+  var IDS_MENES = MENES.map(function (m) { return m.id; });
+  var FORMULA = 'km-esforç: trail, km + desnivell/100; gravel, km/3 + desnivell/100; ' +
+                'rodet, minuts/10; la força no en té';
+
   var LLINDAR = {
     llarga: 12,          // km-esforç: a partir d'aquí és «de les que buiden»
     setmanaDura: 60      // km-esforç en set dies: a partir d'aquí la setmana pesa
@@ -192,12 +219,21 @@ var Entrenaments = (function () {
     return (dec === undefined ? String(v) : v.toFixed(dec)).replace('.', ',');
   }
 
-  /** km-esforç d'una sessió. Sense quilòmetres ni desnivell, no n'hi ha. */
+  /** km-esforç d'una sessió. Sense les xifres que calen, no n'hi ha. */
   function kmEsforc(s) {
+    if (s.mena === 'rodet') {
+      var min = num_(s.minuts, 0);
+      return min ? Math.round(min / MINUTS_RODET * 10) / 10 : null;
+    }
     var km = num_(s.km, 0), des = num_(s.desnivell, 0);
     if (!km && !des) return null;
-    return Math.round((km + des / 100) * 10) / 10;
+    return Math.round((km / (s.mena === 'gravel' ? KM_GRAVEL : 1) + des / 100) * 10) / 10;
   }
+
+  /* ELS QUILÒMETRES DEL RODET NO SÓN QUILÒMETRES: ni els virtuals ni el
+     desnivell simulat no sumen al total de la setmana. */
+  function kmFets_(s) { return s.mena === 'rodet' ? 0 : num_(s.km, 0); }
+  function pujat_(s) { return s.mena === 'rodet' ? 0 : num_(s.desnivell, 0); }
 
   function sessions() {
     /* TREURE UNA SESSIÓ ÉS DEIXAR-LA SENSE DIA, no esborrar-ne la fila: aquí
@@ -257,17 +293,23 @@ var Entrenaments = (function () {
 
     var r = {
       dilluns: dilluns, fins: fins,
-      sessions: dins.length, trail: 0, forca: 0, altres: 0,
+      sessions: dins.length, trail: 0, gravel: 0, rodet: 0, bici: 0, forca: 0, altres: 0,
       km: 0, desnivell: 0, minuts: 0, kmEsforc: 0,
       llargues: 0, mesLlarga: null, llista: dins
     };
 
+    var per = {};
     dins.forEach(function (s) {
-      if (s.mena === 'trail') r.trail++;
-      else if (s.mena === 'forca') r.forca++;
-      else r.altres++;
-      r.km += num_(s.km, 0);
-      r.desnivell += num_(s.desnivell, 0);
+      var mena = IDS_MENES.indexOf(s.mena) === -1 ? 'altre' : s.mena;
+      r[mena === 'altre' ? 'altres' : mena]++;
+      var e = per[mena] = per[mena] || { mena: mena, sessions: 0, km: 0, desnivell: 0, minuts: 0, kmEsforc: 0 };
+      e.sessions++;
+      e.km += kmFets_(s);
+      e.desnivell += pujat_(s);
+      e.minuts += num_(s.minuts, 0);
+      e.kmEsforc += s.kmEsforc || 0;
+      r.km += kmFets_(s);
+      r.desnivell += pujat_(s);
       r.minuts += num_(s.minuts, 0);
       if (s.kmEsforc !== null) r.kmEsforc += s.kmEsforc;
       if (s.llarga) r.llargues++;
@@ -278,6 +320,15 @@ var Entrenaments = (function () {
 
     r.km = Math.round(r.km * 10) / 10;
     r.kmEsforc = Math.round(r.kmEsforc * 10) / 10;
+    r.bici = r.gravel + r.rodet;
+    /* Cada esport per separat, només els que hi ha hagut. */
+    r.esports = MENES.filter(function (m) { return per[m.id]; }).map(function (m) {
+      var e = per[m.id];
+      e.nom = m.nom;
+      e.km = Math.round(e.km * 10) / 10;
+      e.kmEsforc = Math.round(e.kmEsforc * 10) / 10;
+      return e;
+    });
     r.dura = r.kmEsforc >= LLINDAR.setmanaDura;
     return r;
   }
@@ -357,7 +408,7 @@ var Entrenaments = (function () {
     if (min !== null && (min < 0 || min > 1440)) throw new Error('Uns ' + p.minuts + ' minuts no poden ser.');
 
     var mena = String(p.mena || '').toLowerCase();
-    if (['trail', 'forca', 'altre'].indexOf(mena) === -1) mena = km || des ? 'trail' : 'altre';
+    if (IDS_MENES.indexOf(mena) === -1) mena = km || des ? 'trail' : 'altre';
 
     return {
       data: p.data, mena: mena, titol: String(p.titol || '').trim(),
@@ -488,7 +539,7 @@ var Entrenaments = (function () {
       : context +
         'Aquesta captura és una llista d\'entrenaments (Strava o una app de força). Torna ' +
         'NOMÉS JSON amb TOTES les sessions que hi vegis:\n' +
-        '{"sessions": [{"data": "AAAA-MM-DD o null", "mena": "trail|forca|altre", ' +
+        '{"sessions": [{"data": "AAAA-MM-DD o null", "mena": "trail|gravel|rodet|forca|altre", ' +
         '"titol": "<com es diu la sessió>", "km": <número o null>, ' +
         '"desnivell": <metres de desnivell positiu o null>, "minuts": <durada en minuts o null>, ' +
         '"pulsacions": <mitjana o null>}], "avis": "<què no has pogut llegir, o cadena buida>"}\n' +
@@ -499,7 +550,8 @@ var Entrenaments = (function () {
         '- La durada sempre en minuts: «1 h 22 min» són 82.\n' +
         '- Els quilòmetres amb decimals i coma o punt indistintament: «6,24 km» és 6.24.\n' +
         '- El desnivell és el POSITIU (guany d\'elevació), no el negatiu ni l\'altitud.\n' +
-        '- `mena`: `trail` si hi ha quilòmetres o desnivell (córrer, caminar, muntanya), ' +
+        '- `mena`: `trail` si és a peu (córrer, caminar, muntanya), `gravel` si és en ' +
+        'bicicleta a l\'aire lliure, `rodet` si és bicicleta interior o virtual, ' +
         '`forca` si són pesos, gimnàs o musculació, `altre` per a la resta.\n' +
         '- Un camp que no surt a la pantalla va a null. NO ET DEIXIS CAP SESSIÓ i no ' +
         'n\'afegeixis cap que no hi sigui.';
@@ -543,7 +595,7 @@ var Entrenaments = (function () {
          llegit. No es llença: es marca, i ell decideix. */
       var forada = data && (data < dl || data > Utils.sumaDies(dl, 6));
       var neta = {
-        data: data, mena: ['trail', 'forca', 'altre'].indexOf(s.mena) === -1 ? 'altre' : s.mena,
+        data: data, mena: IDS_MENES.indexOf(s.mena) === -1 ? 'altre' : s.mena,
         titol: Utils.talla(String(s.titol || '').trim(), 80),
         km: num_(s.km), desnivell: num_(s.desnivell),
         minuts: num_(s.minuts), pulsacions: num_(s.pulsacions),
@@ -581,6 +633,7 @@ var Entrenaments = (function () {
   function enUnaLinia(s) {
     var t = [];
     if (s.titol) t.push(s.titol);
+    if (s.mena === 'gravel' || s.mena === 'rodet') t.push(s.mena);
     if (num_(s.km)) t.push(coma(num_(s.km), 1) + ' km');
     if (num_(s.desnivell)) t.push(Math.round(num_(s.desnivell)) + ' m D+');
     if (num_(s.minuts)) t.push(Math.round(num_(s.minuts)) + ' min');
@@ -595,6 +648,8 @@ var Entrenaments = (function () {
     if (!s.sessions) return 'cap entrenament';
     var t = [s.sessions + (s.sessions === 1 ? ' sessió' : ' sessions')];
     if (s.trail) t.push(s.trail + ' de trail');
+    if (s.gravel) t.push(s.gravel + ' de gravel');
+    if (s.rodet) t.push(s.rodet + ' de rodet');
     if (s.forca) t.push(s.forca + ' de força');
     if (s.km) t.push(coma(s.km, 1) + ' km');
     if (s.desnivell) t.push(Math.round(s.desnivell) + ' m D+');
@@ -612,7 +667,7 @@ var Entrenaments = (function () {
     var abans = setmana(Utils.sumaDies(dl, -7), h);
     var p = passos();
 
-    var t = ['Entrenaments (km-esforç = km + desnivell/100):'];
+    var t = ['Entrenaments (' + FORMULA + '):'];
     t.push('- Aquesta setmana: ' + liniaSetmana(ara));
     t.push('- La passada: ' + liniaSetmana(abans));
     if (ara.mesLlarga) t.push('- La més dura d\'aquesta setmana: ' + enUnaLinia(ara.mesLlarga));
@@ -657,8 +712,8 @@ var Entrenaments = (function () {
     h.forEach(function (s) {
       if (esforc[s.data] === undefined) return;
       esforc[s.data] += s.kmEsforc || 0;
-      des[s.data] += num_(s.desnivell, 0);
-      km[s.data] += num_(s.km, 0);
+      des[s.data] += pujat_(s);
+      km[s.data] += kmFets_(s);
       min[s.data] += num_(s.minuts, 0);
     });
 
@@ -696,7 +751,7 @@ var Entrenaments = (function () {
     var n = Math.max(1, Math.min(100, Number(quants) || 20));
     return {
       total: h.length,
-      formula: 'km-esforç = km + desnivell/100',
+      formula: FORMULA,
       sessions: h.slice(Math.max(0, h.length - n)).reverse().map(function (s) {
         return { data: s.data, mena: s.mena, titol: s.titol, km: s.km,
                  desnivell: s.desnivell, minuts: s.minuts, kmEsforc: s.kmEsforc,

@@ -52,8 +52,8 @@ export function dades(AVUI, menys) {
      minuts i títol. Un patró per setmana, que es repeteix girat. */
   const PATRONS = [
     [[1, 'trail', 6.2, 120, 38, 'Suau de tarda'], [3, 'forca', null, null, 40, 'Tren superior'], [5, 'trail', 9.4, 420, 64, 'Volta pel Puigsacalm']],
-    [[0, 'forca', null, null, 35, 'Cames i core'], [2, 'trail', 7.8, 480, 62, 'Sèries a la pujada'], [5, 'trail', 14.6, 1120, 158, 'Matinal al Montseny'], [6, 'trail', 5.0, 60, 31, 'Rodatge de recuperació']],
-    [[1, 'trail', 8.1, 260, 52, 'Pel camí del Ter'], [3, 'forca', null, null, 42, 'Esquena i espatlles'], [4, 'trail', 6.0, 180, 39, 'Tirada curta'], [6, 'trail', 18.2, 1380, 210, 'Travessa del Collsacabra']],
+    [[0, 'forca', null, null, 35, 'Cames i core'], [1, 'rodet', null, null, 45, 'Rodet al menjador'], [2, 'trail', 7.8, 480, 62, 'Sèries a la pujada'], [5, 'trail', 14.6, 1120, 158, 'Matinal al Montseny'], [6, 'trail', 5.0, 60, 31, 'Rodatge de recuperació']],
+    [[1, 'trail', 8.1, 260, 52, 'Pel camí del Ter'], [3, 'forca', null, null, 42, 'Esquena i espatlles'], [4, 'gravel', 48.2, 310, 136, 'Planera a Sant Pau'], [6, 'trail', 18.2, 1380, 210, 'Travessa del Collsacabra']],
     [[2, 'trail', 10.4, 640, 78, 'Tavertet per dalt'], [3, 'forca', null, null, 38, 'Tren superior'], [5, 'trail', 12.0, 900, 128, 'Matagalls des de Collformic']]
   ];
   const sessions = [];
@@ -73,8 +73,8 @@ export function dades(AVUI, menys) {
         font: n % 3 === 2 ? 'ma' : 'captura', notes: '' });
     });
   }
-  const kmEsforc = (s) => (s.km || s.desnivell)
-    ? Math.round(((s.km || 0) + (s.desnivell || 0) / 100) * 10) / 10 : null;
+  const kmEsforc = (s) => s.mena === 'rodet' ? Math.round(s.minuts) / 10 : (s.km || s.desnivell)
+    ? Math.round(((s.km || 0) / (s.mena === 'gravel' ? 3 : 1) + (s.desnivell || 0) / 100) * 10) / 10 : null;
 
   const entSetmana = (dl) => {
     const fins = suma(dl, 6);
@@ -84,8 +84,14 @@ export function dades(AVUI, menys) {
     const kmE = Math.round(sumaCamp('kmEsforc') * 10) / 10;
     let mesLlarga = null;
     dins.forEach((s) => { if (s.kmEsforc !== null && (!mesLlarga || s.kmEsforc > mesLlarga.kmEsforc)) mesLlarga = s; });
+    const quants = (m) => dins.filter((s) => s.mena === m).length;
+    const esports = ['trail', 'gravel', 'rodet', 'forca', 'altre'].filter(quants).map((mena) => {
+      const t = (c) => Math.round(dins.filter((s) => s.mena === mena).reduce((a, s) => a + (s[c] || 0), 0) * 10) / 10;
+      return { mena, sessions: quants(mena), km: t('km'), desnivell: t('desnivell'), minuts: t('minuts'), kmEsforc: t('kmEsforc') };
+    });
     return {
-      dilluns: dl, fins, sessions: dins.length,
+      dilluns: dl, fins, sessions: dins.length, esports,
+      gravel: quants('gravel'), rodet: quants('rodet'), bici: quants('gravel') + quants('rodet'),
       trail: dins.filter((s) => s.mena === 'trail').length,
       forca: dins.filter((s) => s.mena === 'forca').length,
       altres: dins.filter((s) => s.mena === 'altre').length,
@@ -128,7 +134,7 @@ export function dades(AVUI, menys) {
     const ambFotos = i === 0 || i === 4 || i === 8 || i === N - 1;
     return {
       id: 'seg_' + (i + 1), data: diumenge(k), pes, cintura: S.cint[i], cinturaValida: i !== 2,
-      forca: S.forca[i], trail: S.trail[i], trailGros: S.gros[i], energia: S.energia[i],
+      forca: S.forca[i], trail: S.trail[i], bici: i < 9 ? null : i % 3, trailGros: S.gros[i], energia: S.energia[i],
       son: i % 4 === 0 ? 'malament' : 'normal', gana: i % 3 === 0 ? 'molta' : 'normal',
       dieta: i % 5 === 0 ? 'a mitges' : 'bé',
       fotos: ambFotos ? { frontal: 'fals_' + i + 'f', perfil: i % 8 === 0 ? 'fals_' + i + 'p' : '', esquena: 'fals_' + i + 'e' }
@@ -139,7 +145,7 @@ export function dades(AVUI, menys) {
   const carregues = {};
   historic.forEach((c) => {
     const s = entSetmana(dillunsDe(c.data));
-    carregues[dillunsDe(c.data)] = s.sessions ? { sessions: s.sessions, trail: s.trail, forca: s.forca,
+    carregues[dillunsDe(c.data)] = s.sessions ? { sessions: s.sessions, trail: s.trail, bici: s.bici, forca: s.forca,
       km: s.km, desnivell: s.desnivell, kmEsforc: s.kmEsforc, llargues: s.llargues } : null;
   });
   const diaDelControl = 7;

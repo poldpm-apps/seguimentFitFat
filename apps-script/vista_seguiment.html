@@ -111,7 +111,8 @@ var MESURES_SEG = {
   pes:     { nom: 'Pes',     unitat: 'kg', dec: 1, camp: 'pes' },
   cintura: { nom: 'Cintura', unitat: 'cm', dec: 1, camp: 'cintura' },
   forca:   { nom: 'Força',   unitat: '',   dec: 0, camp: 'forca' },
-  trail:   { nom: 'Trail',   unitat: '',   dec: 0, camp: 'trail' }
+  trail:   { nom: 'Trail',   unitat: '',   dec: 0, camp: 'trail' },
+  bici:    { nom: 'Bici',    unitat: '',   dec: 0, camp: 'bici' }
 };
 
 App.registraVisor('seguiment.mesura', {
@@ -385,7 +386,7 @@ App.registraVista('seguiment', {
             pols(h, i) +
           '</section>' +
 
-          /* QUATRE XIFRES, TOTES DEL MATEIX PES.
+          /* CINC XIFRES, TOTES DEL MATEIX PES.
              El trail hi era com a lletra petita a sota de la força, i no és
              una nota al peu: és la meitat del que fa aquesta setmana i el
              que decideix què ha de menjar. Ara té la seva columna, com el
@@ -394,7 +395,7 @@ App.registraVista('seguiment', {
              respecte de l'últim control on n'hi ha, i l'objectiu de la fase
              on el canvi no vol dir res —tres sortides no són «+1», són tres
              de les que tocaven. */
-          '<section class="seg-xifres" aria-label="Les quatre xifres del control">' +
+          '<section class="seg-xifres" aria-label="Les xifres del control">' +
             xifra('Pes', coma(cur.pes, 1), 'kg',
                   deltaPes === null ? '' : ambSigne(deltaPes, 1) + ' kg') +
             xifra('Cintura', cur.cintura === null ? '—' : coma(cur.cintura, 1), 'cm',
@@ -402,9 +403,8 @@ App.registraVista('seguiment', {
                                         : ambSigne(deltaCintura, 1) + ' cm') +
             xifra('Força', cur.forca === null ? '—' : cur.forca, objectiu('forca'), 'sessions') +
             xifra('Trail', cur.trail === null ? '—' : cur.trail, objectiu('trail'),
-                  cur.trailGros
-                    ? cur.trailGros + (cur.trailGros === 1 ? ' llarga' : ' llargues')
-                    : 'sortides') +
+                  'sortides') +
+            xifra('Bici', biciDe(cur), objectiu('bici'), 'sessions') +
           '</section>' +
           laCarrega(cur) +
 
@@ -464,6 +464,14 @@ App.registraVista('seguiment', {
         '<span class="xifra-sota">' + esc(sota || '') + '</span></div>';
     }
 
+    /* ELS CONTROLS D'ABANS NO COMPTAVEN LA BICI. El camp hi és buit: es mira
+       què diuen els entrenaments d'aquella setmana abans de posar un guionet. */
+    function biciDe(c) {
+      if (c.bici !== null && c.bici !== undefined) return c.bici;
+      var s = (d.carregues || {})[dillunsDe(c.data)];
+      return s && s.bici !== undefined ? s.bici : '—';
+    }
+
     /* El que demana la fase, quan n'hi ha. Ve del full del pla: aquí no hi ha
        cap xifra seva escrita. */
     function objectiu(quin) {
@@ -485,8 +493,8 @@ App.registraVista('seguiment', {
     /* LA CÀRREGA DE LA SETMANA DEL CONTROL.
        «Força 2 · Trail 3» diu quantes vegades, i el que va costar la setmana
        no ho diu ningú: tres sortides planes i tres amb mil sis-cents metres
-       són el mateix número. La línia va SOTA les quatre xifres i no com una
-       cinquena columna perquè no és una mesura del cos —és el que hi ha fet—,
+       són el mateix número. La línia va SOTA les xifres i no com una
+       columna més perquè no és una mesura del cos —és el que hi ha fet—,
        i porta a la pantalla que la té sencera.
        No hi és quan no hi ha res apuntat: una línia que diu «0» faria pensar
        que aquella setmana no vas moure't, i el que passa és que no la vas
@@ -497,6 +505,7 @@ App.registraVista('seguiment', {
       var t = [];
       if (c.desnivell) t.push(Math.round(c.desnivell).toLocaleString('ca-ES') + ' m D+');
       if (c.km) t.push(coma(c.km, 1) + ' km');
+      if (cur.trailGros) t.push(cur.trailGros + (cur.trailGros === 1 ? ' llarga' : ' llargues'));
       return '<button class="carrega" data-entrena="1">' +
         '<span class="gravat">Càrrega de la setmana</span>' +
         '<span class="carrega-linia"><span class="carrega-km">' + esc(coma(c.kmEsforc, 1)) +
@@ -705,25 +714,27 @@ App.registraVista('seguiment', {
        d'abans, i llavors tota la sèrie deixa de voler dir res. */
     function obreControl(c) {
       var esNou = !c;
-      var v = c || { data: d.estat.avui, cinturaValida: true, forca: 0, trail: 0, trailGros: 0 };
+      var v = c || { data: d.estat.avui, cinturaValida: true, forca: 0, trail: 0, bici: 0, trailGros: 0 };
 
       /* ELS SET DIES D'ABANS DEL CONTROL, comptats dels entrenaments. El dia
          del control no hi entra: es fa en dejú, i la sortida d'aquell matí
          encara no hi és. Ja comptarà al següent, i així no se'n perd cap. */
       function comptaSessions(data) {
-        var r = { forca: 0, trail: 0, trailGros: 0, hiHa: false };
+        var r = { forca: 0, trail: 0, bici: 0, trailGros: 0, hiHa: false };
         (d.recents || []).forEach(function (s) {
           var dies = Math.round((new Date(data + 'T12:00:00') - new Date(s.data + 'T12:00:00')) / 864e5);
           if (!(dies >= 1 && dies <= 7)) return;
           r.hiHa = true;
           if (s.mena === 'forca') r.forca++;
-          if (s.mena === 'trail') { r.trail++; if (s.llarga) r.trailGros++; }
+          if (s.mena === 'trail') r.trail++;
+          if (s.mena === 'gravel' || s.mena === 'rodet') r.bici++;
+          if (s.llarga) r.trailGros++;
         });
         return r;
       }
       if (esNou) {
         var comptat = comptaSessions(v.data);
-        v.forca = comptat.forca; v.trail = comptat.trail; v.trailGros = comptat.trailGros;
+        v.forca = comptat.forca; v.trail = comptat.trail; v.bici = comptat.bici; v.trailGros = comptat.trailGros;
       }
 
       var tria = function (nom, etiqueta, opcions, ara) {
@@ -757,24 +768,27 @@ App.registraVista('seguiment', {
               'Aquesta mesura no és de fiar (no la comptis)</label></div>' +
 
           /* «DE GROSSES» NO VOLIA DIR RES.
-             Són les sortides de trail que et deixen buit, i compten a part
+             Són les sortides, a peu o en bici, que et deixen buit, i compten a part
              perquè aquells dies has de menjar més —és l'única raó per la qual
              el camp existeix. Ho diu l'etiqueta i ho acaba de dir la línia de
              sota, al costat del camp i no en cap pantalla d'ajuda. */
           '<div>' +
-            '<div class="camp-fila">' +
+            '<div class="camp-fila dos">' +
               '<div class="camp"><label for="s-forca">Força</label>' +
                 '<input class="entrada" id="s-forca" type="number" min="0" max="14" inputmode="numeric" ' +
                   'value="' + (v.forca === null ? 0 : v.forca) + '"></div>' +
               '<div class="camp"><label for="s-trail">Trail</label>' +
                 '<input class="entrada" id="s-trail" type="number" min="0" max="14" inputmode="numeric" ' +
                   'value="' + (v.trail === null ? 0 : v.trail) + '"></div>' +
+              '<div class="camp"><label for="s-bici">Bici</label>' +
+                '<input class="entrada" id="s-bici" type="number" min="0" max="14" inputmode="numeric" ' +
+                  'value="' + (v.bici === null || v.bici === undefined ? '' : v.bici) + '"></div>' +
               '<div class="camp"><label for="s-gros">Llargues</label>' +
                 '<input class="entrada" id="s-gros" type="number" min="0" max="7" inputmode="numeric" ' +
                   'value="' + (v.trailGros === null ? 0 : v.trailGros) + '"></div>' +
             '</div>' +
             '<p class="menut" style="margin-top:var(--e2)">' +
-              'Sessions de força i sortides de trail de la setmana. De les sortides, quantes ' +
+              'Les sessions de la setmana; a la bici hi van juntes gravel i rodet. De les sortides, quantes ' +
               'eren llargues o dures —les que et deixen buit—: aquells dies has de menjar més.' +
             '</p>' +
             (esNou ? '<p class="menut" id="s-comptat"' + (comptat.hiHa ? '' : ' hidden') + '>' +
@@ -797,6 +811,7 @@ App.registraVista('seguiment', {
       if (esNou) {
         var tocades = false;
         var caselles = { forca: cos.querySelector('#s-forca'), trail: cos.querySelector('#s-trail'),
+                         bici: cos.querySelector('#s-bici'),
                          trailGros: cos.querySelector('#s-gros') };
         Object.keys(caselles).forEach(function (k) {
           caselles[k].addEventListener('input', function () { tocades = true; });
@@ -855,7 +870,7 @@ App.registraVista('seguiment', {
            més, i tu no sabies si havies desat alguna cosa o no.
            Les valoracions (energia, son, gana, dieta) no serveixen per saber si
            has posat res: el que compta és una mesura o una nota escrita ara. */
-        var teMesura = ['#s-pes', '#s-cintura', '#s-forca', '#s-trail', '#s-gros']
+        var teMesura = ['#s-pes', '#s-cintura', '#s-forca', '#s-trail', '#s-bici', '#s-gros']
           .some(function (id) { return cos.querySelector(id).value.trim() !== ''; }) ||
           cos.querySelector('#s-notes').value.trim() !== '';
         if (!teMesura) {
@@ -869,7 +884,7 @@ App.registraVista('seguiment', {
           pes: buit('#s-pes'),
           cintura: buit('#s-cintura'),
           cinturaValida: !cos.querySelector('#s-cintura-mala').checked,
-          forca: buit('#s-forca'), trail: buit('#s-trail'), trailGros: buit('#s-gros'),
+          forca: buit('#s-forca'), trail: buit('#s-trail'), bici: buit('#s-bici'), trailGros: buit('#s-gros'),
           energia: tries.energia, son: tries.son, gana: tries.gana, dieta: tries.dieta,
           notes: cos.querySelector('#s-notes').value.trim()
         }).then(function (r) {
