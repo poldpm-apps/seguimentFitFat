@@ -2248,7 +2248,7 @@ console.log("\nEl recull: les sortides, la força i els passos, sense apuntar re
     getProperty: (k) => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; }, deleteProperty: (k) => { delete props[k]; } }) };
   ctx.Utilities.base64Encode = (x) => Buffer.from(x).toString('base64');
   ctx.Utilities.formatDate = (d) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(d);
-  let gravlCodi = 200;
+  let gravlCodi = 200, extra = [];
   ctx.UrlFetchApp = { fetch: (url, o) => {
     crides.push([url, o.headers.Authorization]);
     let codi = 200, cos;
@@ -2266,7 +2266,7 @@ console.log("\nEl recull: les sortides, la força i els passos, sense apuntar re
         { id: 'i3', type: 'Ride', name: 'Bici', start_date_local: '2026-12-16T09:00:00', distance: 40000, total_elevation_gain: 500, moving_time: 6000 },
         { id: 'i4', type: 'WeightTraining', name: 'Força', start_date_local: '2026-12-18T00:30:00', moving_time: 3600 },
         { id: 'i9', type: 'Run', name: 'x', start_date_local: '2026-12-13T09:00:00', distance: 5000, moving_time: 1800 },
-        { id: 'i5', source: 'STRAVA' }];
+        { id: 'i5', source: 'STRAVA' }].concat(extra);
     }
     return { getResponseCode: () => codi, getContentText: () => JSON.stringify(cos) };
   } };
@@ -2292,9 +2292,31 @@ console.log("\nEl recull: les sortides, la força i els passos, sense apuntar re
   const r3 = ctx.Recull.fes();
   cal("si una font falla, l'altra segueix i encara no es molesta", /caducat/.test(r3.errors.Gravl) && !enviats.length);
   ara += 25 * 3600e3; ctx.Recull.fes(); ctx.Recull.fes();
-  cal("si dura un dia, s'avisa un sol cop", enviats.length === 1, enviats.length);
+  cal("si dura un dia, s'avisa un sol cop", enviats.filter((x) => /^Fa un dia/.test(x)).length === 1, JSON.stringify(enviats));
   gravlCodi = 200; ctx.Recull.fes();
   cal("i quan torna a anar, s'oblida", !('RECULL_FALLA_GRAVL' in props));
+
+  /* La mateixa bici per dos camins, i una que només ve de Strava. */
+  const bici = (id, name, mes) => ({ id, type: 'Ride', name, start_date_local: '2026-12-22T15:0' + (mes || 0) + ':00', distance: 50000, moving_time: 8160 });
+  extra = [bici('i20', 'Afternoon'), bici('i21', 'Sant Pau', 1), { ...bici('i22', 'Una altra'), start_date_local: '2026-12-22T19:00:00' },
+           { id: '901', source: 'STRAVA', start_date_local: '2026-12-22T15:00:00' }, { id: '902', source: 'STRAVA', start_date_local: '2026-12-21T08:00:00' }];
+  const r4 = ctx.Recull.fes();
+  cal('dues sessions que comencen alhora en són una', r4.noves === 2 && !!per('intervals:i20|intervals:i21') && !!per('intervals:i22'), JSON.stringify(r4));
+  cal("l'hora d'inici no va al full", !E.some((x) => 'inici' in x));
+  const fila = per('intervals:i20|intervals:i21');
+  fila.data = '';
+  extra = extra.slice(1);
+  cal("si la treus, no torna per l'altre camí", ctx.Recull.fes().noves === 0);
+  extra.push(bici('i23', 'Tercera', 2));
+  cal("una bessona que arriba més tard s'apunta a la mateixa fila",
+      ctx.Recull.fes().noves === 0 && fila.origen === 'intervals:i20|intervals:i21|intervals:i23', fila.origen);
+  enviats = [];
+  ctx.Recull.fes();
+  cal('una de Strava no es diu de seguida, que la bona pot arribar després', !enviats.length);
+  ara += 3 * 3600e3; ctx.Recull.fes(); ctx.Recull.fes();
+  cal("al cap de tres hores s'avisa un sol cop, i només de la que no ha entrat per enlloc",
+      enviats.length === 1 && /^Del 21\/12\. /.test(enviats[0]), JSON.stringify(enviats));
+  cal('i la prova del recull també ho diu', /2026-12-21 · ve de Strava/.test(ctx.provaRecull()));
 
   delete props.INTERVALS_CLAU; delete props.GRAVL_CLAU;
   const quantes = crides.length;

@@ -19,7 +19,10 @@
  *      la teva correcció. I si l'has esborrat, no torna.
  *   2. El que ja havies apuntat a mà o amb una captura no es duplica: la fila
  *      s'aprofita i només se li omplen els buits.
- *   3. Res no falla callant: si una font fa un dia que no respon, avisa.
+ *   3. Res no falla callant: si una font fa un dia que no respon, avisa. I si
+ *      una sessió arriba buida perquè ve de Strava, també.
+ *   4. Dues sessions d'Intervals que comencen alhora i duren el mateix són la
+ *      mateixa, pujada per dos camins: només n'entra una.
  */
 
 var PROP_INTERVALS = 'INTERVALS_CLAU';
@@ -63,7 +66,7 @@ var Recull = (function () {
 
   /** Una activitat d'Intervals, com una fila nostra. Null si no es pot llegir. */
   function deIntervals_(a) {
-    /* Les que venen de Strava arriben buides, només amb l'identificador. */
+    /* Les que venen de Strava arriben buides: les recull `deStrava_`. */
     if (!a || !a.id || !a.type || !a.start_date_local) return null;
     var peu = A_PEU.indexOf(a.type) !== -1;
     var km = a.distance ? rodo_(a.distance / 1000, 2) : null;
@@ -71,6 +74,7 @@ var Recull = (function () {
     var segons = a.moving_time || a.elapsed_time;
     return {
       origen: 'intervals:' + a.id,
+      inici: inici_(a),   // només per comparar: no va al full
       data: String(a.start_date_local).slice(0, 10),
       mena: peu ? 'trail' : (DE_FORCA.indexOf(a.type) !== -1 ? 'forca' : 'altre'),
       titol: Utils.talla(String(a.name || a.type).trim(), 80),
@@ -85,10 +89,24 @@ var Recull = (function () {
     };
   }
 
+  /** L'hora local en què comença, en minuts. Null si no hi és. */
+  function inici_(a) {
+    var t = Date.parse(String(a.start_date_local || '').slice(0, 19) + 'Z');
+    return isFinite(t) ? t / 60000 : null;
+  }
+
+  /** Les que Strava no deixa llegir: només se'n sap que hi són. */
+  function deStrava_(a) {
+    if (!a || !a.id || a.type || a.source !== 'STRAVA') return null;
+    return { id: String(a.id), inici: inici_(a), data: String(a.start_date_local || '').slice(0, 10) };
+  }
+
+  /** {sessions, buides}: les que es poden llegir i les que venen de Strava. */
   function sortides_(clau, desde, fins) {
     var l = demana_('Intervals.icu', 'https://intervals.icu/api/v1/athlete/0/activities?oldest=' +
                     desde + '&newest=' + fins, autIntervals_(clau));
-    return (l || []).map(deIntervals_).filter(Boolean);
+    return { sessions: (l || []).map(deIntervals_).filter(Boolean),
+             buides: (l || []).map(deStrava_).filter(Boolean) };
   }
 
   /** Els passos de cada dia: {'2026-12-21': 8123}. */
@@ -150,15 +168,50 @@ var Recull = (function () {
   }
 
   /**
+   * La mateixa activitat amb dos identificadors: el ciclocomputador i un fitxer
+   * pujat a mà, per exemple. Comencen alhora i duren el mateix.
+   */
+  function bessones_(a, b) {
+    if (a.origen === b.origen || !esHora_(a) || !esHora_(b)) return false;
+    if (Math.abs(a.inici - b.inici) > 5) return false;
+    if (a.minuts === null || b.minuts === null) return true;
+    return Math.abs(a.minuts - b.minuts) <= Math.max(5, a.minuts * 0.15);
+  }
+  function esHora_(s) { return s.inici !== null && s.inici !== undefined; }
+
+  /**
    * Què s'ha de fer amb cada sessió que arriba. No escriu res: ho diu.
    * `files` és el full tal com és, amb les esborrades incloses.
+   *
+   * UNA FILA POT TENIR MÉS D'UN ORIGEN, separats per «|»: el de les sessions
+   * bessones s'hi apunta. Si només se saltessin, el dia que esborressis la
+   * primera d'Intervals.icu l'altra entraria com a nova.
    */
   function encaixa(files, noves) {
     var vistes = {}, preses = {}, r = { noves: [], omplen: [], repetides: 0 };
-    files.forEach(function (f) { if (!buit_(f.origen)) vistes[String(f.origen)] = true; });
+    /* De cada origen, com s'hi afegeix el d'una bessona. */
+    files.forEach(function (f) {
+      if (buit_(f.origen)) return;
+      var fila = { origen: String(f.origen) }, canvi = null;
+      var afegeix = function (o) {
+        fila.origen += '|' + o;
+        if (!canvi) r.omplen.push(canvi = { id: f.id, canvis: {} });
+        canvi.canvis.origen = fila.origen;
+      };
+      fila.origen.split('|').forEach(function (o) { vistes[o] = afegeix; });
+    });
 
     noves.forEach(function (s) {
       if (vistes[s.origen]) { r.repetides++; return; }
+
+      var bessona = noves.filter(function (n) { return vistes[n.origen] && bessones_(n, s); })[0];
+      if (bessona) {
+        var afegeix = vistes[bessona.origen];
+        afegeix(s.origen);
+        vistes[s.origen] = afegeix;
+        r.repetides++;
+        return;
+      }
 
       /* LA MATEIXA FORÇA PER DUES BANDES: si algun dia la gravés també amb el
          rellotge, la de Gravl és la bona i l'altra no hi entra. */
@@ -171,11 +224,17 @@ var Recull = (function () {
       }
 
       var seva = files.filter(function (f) { return !preses[f.id] && laMateixa_(f, s); })[0];
-      vistes[s.origen] = true;
-      if (!seva) { r.noves.push(s); return; }
+      if (!seva) {
+        var nova = {};
+        for (var k in s) if (k !== 'inici') nova[k] = s[k];
+        vistes[s.origen] = function (o) { nova.origen += '|' + o; };
+        r.noves.push(nova);
+        return;
+      }
 
       preses[seva.id] = true;
       var canvis = { origen: s.origen };
+      vistes[s.origen] = function (o) { canvis.origen += '|' + o; };
       ['titol', 'km', 'desnivell', 'minuts', 'kcal', 'pulsacions', 'notes'].forEach(function (c) {
         if (buit_(seva[c]) && !buit_(s[c])) canvis[c] = s[c];
       });
@@ -211,7 +270,7 @@ var Recull = (function () {
   /** Va a buscar-ho tot. No escriu res. Cada font falla pel seu compte. */
   function busca(desde, fins) {
     var p = props_(), ci = p.getProperty(PROP_INTERVALS), cg = p.getProperty(PROP_GRAVL);
-    var r = { sessions: [], passos: {}, errors: {}, fonts: [] };
+    var r = { sessions: [], buides: [], passos: {}, errors: {}, fonts: [] };
     function prova(nom, fn) {
       try { fn(); } catch (err) { r.errors[nom] = err.message; }
     }
@@ -222,12 +281,23 @@ var Recull = (function () {
     if (ci) {
       r.fonts.push('Intervals.icu');
       prova('Intervals.icu', function () {
-        r.sessions = r.sessions.concat(sortides_(ci, desde, fins));
+        var i = sortides_(ci, desde, fins);
+        r.sessions = r.sessions.concat(i.sessions);
+        r.buides = nomesDeStrava_(i.buides, i.sessions);
         /* Des d'un dilluns: mitja setmana de passos no és la setmana. */
         r.passos = passosPerDia_(ci, Utils.dillunsDe(desde), fins);
       });
     }
     return r;
+  }
+
+  /** Les de Strava que no han arribat també per un altre camí. */
+  function nomesDeStrava_(buides, sessions) {
+    return buides.filter(function (b) {
+      return !sessions.some(function (s) {
+        return esHora_(b) && esHora_(s) && Math.abs(b.inici - s.inici) <= 5;
+      });
+    });
   }
 
   function fes(dies) {
@@ -257,6 +327,8 @@ var Recull = (function () {
               passos: passos, errors: b.errors };
     if (r.noves || r.omplertes || r.passos) Log.info('recull', 'Entrenaments recollits', r);
     vigila_(b);
+    /* Només el repàs de cada hora: l'import d'un any en trobaria de velles. */
+    if (!dies && !b.errors['Intervals.icu']) vigilaStrava_(b.buides);
     return r;
   }
 
@@ -277,6 +349,30 @@ var Recull = (function () {
       Notifica.envia('Entrenaments', 'Fa un dia que no entren sols. ' + error,
                      { url: 'entrenaments', etiqueta: 'recull' });
     });
+  }
+
+  /**
+   * UNA SESSIÓ QUE VE DE STRAVA NO ES POT LLEGIR, i callar-ho faria pensar que
+   * el recull no va. S'avisa un sol cop per sessió, i al cap de tres hores: la
+   * còpia de Strava sovint arriba abans que la bona.
+   */
+  function vigilaStrava_(buides) {
+    var p = props_(), abans = Utils.desJson(p.getProperty('RECULL_STRAVA'), null) || {};
+    var ara = {}, dir = [];
+    buides.forEach(function (b) {
+      var v = abans[b.id] || Date.now();
+      if (v !== 'avisat' && Date.now() - v >= 3 * 3600 * 1000) { v = 'avisat'; dir.push(b); }
+      ara[b.id] = v;
+    });
+    /* Es reescriu sencer: les que ja no surten a la finestra se'n van soles. */
+    if (JSON.stringify(ara) !== JSON.stringify(abans)) p.setProperty('RECULL_STRAVA', JSON.stringify(ara));
+    if (!dir.length) return;
+    var dies = dir.map(function (b) { return b.data ? b.data.slice(8) + '/' + b.data.slice(5, 7) : ''; })
+                  .filter(Boolean).join(', ');
+    Notifica.envia(dir.length === 1 ? 'Una sessió no ha pogut entrar' : dir.length + ' sessions no han pogut entrar',
+                   (dies ? 'Del ' + dies + '. ' : '') + 'Ha arribat per Strava, que no la deixa llegir. ' +
+                   'Connecta l\'aparell directament amb Intervals.icu o puja-hi el fitxer .fit.',
+                   { url: 'entrenaments', etiqueta: 'recull-strava' });
   }
 
   return { busca: busca, encaixa: encaixa, fes: fes, DIES: DIES };
@@ -304,6 +400,9 @@ function provaRecull() {
   b.sessions.forEach(function (s) {
     l.push('  ' + s.data + ' · ' + s.mena + ' · ' + Entrenaments.enUnaLinia(s) +
            (s.mena === 'trail' && !s.desnivell ? ' · SENSE DESNIVELL' : ''));
+  });
+  b.buides.forEach(function (s) {
+    l.push('  ' + (s.data || 'sense data') + ' · ve de Strava i no es pot llegir');
   });
   l.push('Dies amb passos: ' + Object.keys(b.passos).length);
   l.push('', 'No s\'ha escrit res. Si ho veus bé, executa instalaTriggers().');

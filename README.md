@@ -56,7 +56,7 @@ git push             # publica la PANTALLA a GitHub Pages
 |---|---|
 | el dia del control (diumenge), cap a les 6:00 | l'avís del control setmanal, si encara no l'has fet |
 | cada 3 hores | els senyals |
-| cada hora | el recull: sortides, força i passos entren sols (`45_Recull.gs`). Posa les claus, executa `provaRecull()` —no escriu res— i després `instalaTriggers()` |
+| cada hora | el recull: sortides, força i passos entren sols (`45_Recull.gs`). Posa les claus, executa `provaRecull()` —no escriu res— i després `instalaTriggers()`. Una sessió pujada per dos camins hi entra un sol cop; si només arriba per Strava, no es pot llegir i avisa |
 | cada 10 minuts | prepara les pantalles perquè s'obrin ràpid |
 | cada dia a les 3 | manteniment: registre i estructura del full |
 
