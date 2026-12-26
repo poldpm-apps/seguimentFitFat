@@ -93,7 +93,9 @@ function MODUL_ENTRENAMENTS() {
         return { etiqueta: 'Entrenaments', valor: 'cap aquesta setmana',
                  urgent: false, accio: 'entrenaments' };
       }
-      return { etiqueta: 'Entrenaments', valor: Entrenaments.coma(s.kmEsforc, 0) + ' km-e',
+      var q = s.sessions + (s.sessions === 1 ? ' sessió' : ' sessions');
+      return { etiqueta: 'Entrenaments',
+               valor: s.minuts ? Entrenaments.hores(s.minuts) + ' · ' + q : q,
                urgent: false, accio: 'entrenaments' };
     },
 
@@ -219,6 +221,12 @@ var Entrenaments = (function () {
     return (dec === undefined ? String(v) : v.toFixed(dec)).replace('.', ',');
   }
 
+  /** «6 h 42», «45 min». */
+  function hores(min) {
+    var t = Math.round(num_(min, 0)), h = Math.floor(t / 60), m = t % 60;
+    return h ? h + ' h ' + (m < 10 ? '0' : '') + m : m + ' min';
+  }
+
   /** km-esforç d'una sessió. Sense les xifres que calen, no n'hi ha. */
   function kmEsforc(s) {
     if (s.mena === 'rodet') {
@@ -294,7 +302,7 @@ var Entrenaments = (function () {
     var r = {
       dilluns: dilluns, fins: fins,
       sessions: dins.length, trail: 0, gravel: 0, rodet: 0, bici: 0, forca: 0, altres: 0,
-      km: 0, desnivell: 0, minuts: 0, kmEsforc: 0,
+      km: 0, kmPeu: 0, kmBici: 0, desnivell: 0, minuts: 0, kcal: 0, kmEsforc: 0,
       llargues: 0, mesLlarga: null, llista: dins
     };
 
@@ -311,6 +319,9 @@ var Entrenaments = (function () {
       r.km += kmFets_(s);
       r.desnivell += pujat_(s);
       r.minuts += num_(s.minuts, 0);
+      r.kcal += num_(s.kcal, 0);
+      if (mena === 'trail') r.kmPeu += kmFets_(s);
+      if (mena === 'gravel') r.kmBici += kmFets_(s);
       if (s.kmEsforc !== null) r.kmEsforc += s.kmEsforc;
       if (s.llarga) r.llargues++;
       if (s.kmEsforc !== null && (!r.mesLlarga || s.kmEsforc > r.mesLlarga.kmEsforc)) {
@@ -319,6 +330,8 @@ var Entrenaments = (function () {
     });
 
     r.km = Math.round(r.km * 10) / 10;
+    r.kmPeu = Math.round(r.kmPeu * 10) / 10;
+    r.kmBici = Math.round(r.kmBici * 10) / 10;
     r.kmEsforc = Math.round(r.kmEsforc * 10) / 10;
     r.bici = r.gravel + r.rodet;
     /* Cada esport per separat, només els que hi ha hagut. */
@@ -334,17 +347,17 @@ var Entrenaments = (function () {
   }
 
   /**
-   * LA SETMANA DIA A DIA: set xifres, de dilluns a diumenge, amb els km-esforç
-   * de cada dia. És el que dibuixa cada carena de la pantalla del seguiment.
-   * La força no hi suma —no té km-esforç— i un dia sense res és un zero, no
+   * LA SETMANA DIA A DIA: set xifres, de dilluns a diumenge, amb els minuts o
+   * els km-esforç de cada dia. És el que dibuixa cada carena de la pantalla del
+   * seguiment. Als km-esforç la força no hi suma, que no en té, i un dia sense res és un zero, no
    * un forat: aquell dia no vas sortir.
    */
-  function perDies_(s) {
+  function perDies_(s, camp) {
     var d = [0, 0, 0, 0, 0, 0, 0];
     s.llista.forEach(function (x) {
-      if (x.kmEsforc === null) return;
+      if (!x[camp]) return;
       for (var i = 0; i < 7; i++) {
-        if (Utils.sumaDies(s.dilluns, i) === x.data) { d[i] += x.kmEsforc; break; }
+        if (Utils.sumaDies(s.dilluns, i) === x.data) { d[i] += x[camp]; break; }
       }
     });
     return d.map(function (v) { return Math.round(v * 10) / 10; });
@@ -380,7 +393,8 @@ var Entrenaments = (function () {
       var s = setmana(cur, h);
       corba.unshift({ dilluns: cur, kmEsforc: s.kmEsforc, sessions: s.sessions,
                       desnivell: s.desnivell, passos: p[cur] ? p[cur].total : null,
-                      dies: perDies_(s) });
+                      minuts: s.minuts, km: s.km, kmPeu: s.kmPeu, kmBici: s.kmBici, kcal: s.kcal,
+                      dies: perDies_(s, 'kmEsforc'), diesMin: perDies_(s, 'minuts') });
       cur = Utils.sumaDies(cur, -7);
     }
 
@@ -780,6 +794,7 @@ var Entrenaments = (function () {
     liniaSetmana: liniaSetmana,
     kmEsforc: kmEsforc,
     coma: coma,
+    hores: hores,
     LLINDAR: LLINDAR
   };
 })();

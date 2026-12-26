@@ -56,7 +56,9 @@ la setmana surt de regles fixes, no d'una IA.
   vuit últims controls, la fase i el pla); fotos frontal/perfil/esquena al Drive,
   **amagades per defecte**, amb la lectura de la IA comparant la més antiga amb
   l'actual de cada angle; històric de controls.
-- **Entrenaments**: setmana amb navegació, km-esforç, sessions, km, desnivell,
+- **Entrenaments**: dues vistes, «Dades» (la que surt sempre: xifres reals, amb
+  ritme, velocitat, kcal i pulsacions) i «Esforç» (km-esforç, opcional; en Pol no
+  hi troba gaire utilitat); setmana amb navegació, sessions, km, desnivell,
   temps; el mateix per esport; passos setmanals; gràfica de dotze setmanes; llista de sessions; apuntar a
   mà (mena, títol, km, desnivell, minuts, kcal, pulsacions, notes); importar
   captura (Strava, app de força, passos) que no escriu fins que es confirma.

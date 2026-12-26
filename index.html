@@ -535,6 +535,10 @@ input[type="date"].entrada { min-height: 48px; }
                border-top: 1px solid var(--fil-fort); border-bottom: 1px solid var(--fil); }
 .setmana-nav span { font-size: 15px; font-weight: 600; }
 
+.tria-vista { margin-top: var(--e4); }
+.tria-mesura { margin-top: var(--e3); }
+.tria-mesura .tria-bt { padding: 0 2px; font-size: 14px; }
+
 .carrega-gran { margin-top: var(--e5); }
 .carrega-gran .n { font-size: 60px; font-weight: 500; letter-spacing: -.035em; line-height: 1; margin-top: var(--e2); }
 .carrega-gran .n small { font-size: 18px; font-weight: 500; letter-spacing: 0; color: var(--tinta-2); margin-left: 6px; }
@@ -547,6 +551,13 @@ input[type="date"].entrada { min-height: 48px; }
 .dada + .dada { padding-left: var(--e4); border-left: 1px solid var(--fil); }
 .dades .dada:nth-child(3) { padding-left: 0; border-left: 0; }
 @media (min-width: 560px) { .dades .dada:nth-child(3) { padding-left: var(--e4); border-left: 1px solid var(--fil); } }
+/* Sis xifres: de dues en dues al mòbil i de tres en tres quan hi caben. */
+@media (max-width: 559px) { .dades.sis .dada:nth-child(odd) { padding-left: 0; border-left: 0; } }
+@media (min-width: 560px) {
+  .dades.sis { grid-template-columns: repeat(3, 1fr); }
+  .dades.sis .dada:nth-child(n) { padding-left: var(--e4); border-left: 1px solid var(--fil); }
+  .dades.sis .dada:nth-child(3n+1) { padding-left: 0; border-left: 0; }
+}
 .dada .v { font-size: 24px; font-weight: 600; letter-spacing: -.01em; margin-top: 2px; }
 .dada .v small { font-size: 14px; font-weight: 500; color: var(--tinta-2); margin-left: 2px; }
 .dada .s { font-size: 14px; color: var(--tinta-2); }
@@ -622,7 +633,7 @@ input[type="date"].entrada { min-height: 48px; }
 <body>
 <!-- GENERAT PER eines/construeix.mjs — NO EDITIS AQUEST FITXER.
      La font són els fitxers de apps-script/. Torna a executar npm run construeix. -->
-<script>window.MARCA_JEFE = "2026-12-26 00:42 · en curs";</script>
+<script>window.MARCA_JEFE = "2026-12-26 09:49 · en curs";</script>
 <!--
   THESIS: cada control setmanal és una carena; dotze setmanes apilades són el pols
     del cos, i la d'ara, davant i fosca, és el veredicte. Refusa el tauler de
@@ -728,7 +739,7 @@ input[type="date"].entrada { min-height: 48px; }
 
 <script>
 /* GENERAT PER eines/construeix.mjs — NO EDITIS AQUEST FITXER. */
-window.MARCA_JEFE = "2026-12-26 00:42 · en curs";
+window.MARCA_JEFE = "2026-12-26 09:49 · en curs";
 </script>
 
 <script>
@@ -2492,6 +2503,7 @@ App.registraVista('seguiment', {
     var d = null;                 // la resposta del servidor
     var triat = null;             // quin control s'està mirant (data)
     var setmanes = null;          // la càrrega dia a dia, per dilluns (per a les carenes)
+    var carenesEnMinuts = false;
     var tots = false;             // l'històric sencer o només els cinc últims
 
     /* LES FOTOS COMENCEN AMAGADES, SEMPRE.
@@ -2819,16 +2831,29 @@ App.registraVista('seguiment', {
       var c = (d.carregues || {})[dillunsDe(cur.data)];
       if (!c) return '';
       var t = [];
+      var esforc = ambEsforc() || c.minuts === undefined;
       if (c.desnivell) t.push(Math.round(c.desnivell).toLocaleString('ca-ES') + ' m D+');
-      if (c.km) t.push(coma(c.km, 1) + ' km');
+      if (esforc) { if (c.km) t.push(coma(c.km, 1) + ' km'); }
+      else {
+        if (c.kmPeu) t.push(coma(c.kmPeu, 1) + ' km a peu');
+        if (c.kmBici) t.push(coma(c.kmBici, 1) + ' km en bici');
+      }
       if (cur.trailGros) t.push(cur.trailGros + (cur.trailGros === 1 ? ' llarga' : ' llargues'));
       return '<button class="carrega" data-entrena="1">' +
-        '<span class="gravat">Càrrega de la setmana</span>' +
-        '<span class="carrega-linia"><span class="carrega-km">' + esc(coma(c.kmEsforc, 1)) +
-          '<small>km-esforç</small></span>' +
+        '<span class="gravat">' + (esforc ? 'Càrrega de la setmana' : 'Entrenat aquella setmana') + '</span>' +
+        '<span class="carrega-linia"><span class="carrega-km">' +
+          (esforc ? esc(coma(c.kmEsforc, 1)) + '<small>km-esforç</small>'
+            : c.minuts ? esc(hores(c.minuts)) : c.sessions + '<small>' + (c.sessions === 1 ? 'sessió' : 'sessions') + '</small>') + '</span>' +
           (t.length ? '<span class="carrega-resta">' + esc(t.join(' · ')) + '</span>' : '') + '</span>' +
         '<span class="enllac">Els entrenaments' + ic('dreta') + '</span>' +
       '</button>';
+    }
+
+    /* La tria de la pantalla d'entrenaments —dades o esforç— val per a totes dues. */
+    function ambEsforc() { return Cau.get('vista.entrenaments', 'dades') === 'esforc'; }
+    function hores(min) {
+      var t = Math.round(min), h = Math.floor(t / 60), m = t % 60;
+      return h ? h + ' h ' + (m < 10 ? '0' : '') + m : m + ' min';
     }
 
     function dillunsDe(iso) {
@@ -2845,9 +2870,9 @@ App.registraVista('seguiment', {
 
     // -------------------------------------------------------------- les carenes
     /* EL POLS DE LES SETMANES.
-       Una carena per control —els dotze últims—, dibuixada amb la càrrega de
+       Una carena per control —els dotze últims—, dibuixada amb el que vas fer
        cada dia d'aquella setmana, de dilluns a diumenge: els cims són les
-       sortides i l'alçada, els km-esforç. Les velles, clares i al darrere; la
+       sessions i l'alçada, els minuts (o els km-esforç, si ho has triat així). Les velles, clares i al darrere; la
        d'ara, fosca i al davant; la que estàs mirant, el doble de gruixuda.
        NO S'INVENTA CAP CIM. La càrrega dia a dia la diu el servidor dels
        entrenaments; mentre no arriba, o si aquella setmana no hi ha res
@@ -2901,10 +2926,10 @@ App.registraVista('seguiment', {
       var resum = vistes.map(function (c) {
         var dd = setmanes && setmanes[dillunsDe(c.data)];
         var tot = dd ? dd.reduce(function (s, v) { return s + v; }, 0) : null;
-        return curta(c.data) + (tot === null ? '' : ' ' + coma(Math.round(tot * 10) / 10, 1) + ' km-esforç');
+        return curta(c.data) + (tot === null ? '' : ' ' + (carenesEnMinuts ? hores(tot) : coma(Math.round(tot * 10) / 10, 1) + ' km-esforç'));
       }).join(', ');
       return '<svg class="pols" viewBox="0 0 ' + W + ' ' + alt + '" role="img" aria-label="' +
-          esc('Els últims ' + N + ' controls apilats com a carenes, cada una amb la càrrega dia a dia de la seva setmana: ' + resum) + '">' +
+          esc('Els últims ' + N + ' controls apilats com a carenes, cada una amb l\'entrenament dia a dia de la seva setmana: ' + resum) + '">' +
           cos + '</svg>' +
         /* EL NÚMERO DE LA CARENA GRUIXUDA VA AL PEU, NO A SOBRE. Escrit al
            dibuix tapava el dissabte i el diumenge de la del davant, que és
@@ -2924,8 +2949,11 @@ App.registraVista('seguiment', {
       if (!h.length) return;
       var dl = dillunsDe(h[h.length - 1].data);
       function omple(r) {
+        var c = r.corba || [];
         setmanes = {};
-        (r.corba || []).forEach(function (x) { if (x.dies) setmanes[x.dilluns] = x.dies; });
+        /* Una còpia desada d'abans pot no portar els minuts. */
+        carenesEnMinuts = !ambEsforc() && c.length > 0 && c.every(function (x) { return !!x.diesMin; });
+        c.forEach(function (x) { if (x.dies) setmanes[x.dilluns] = carenesEnMinuts ? x.diesMin : x.dies; });
       }
       var desat = Cau.get('entrenaments.' + dl, null);
       if (desat && desat.corba) { omple(desat); App.mantenintLaVista(pinta); }
@@ -3432,8 +3460,12 @@ App.registraVista('seguiment', {
 <script>
 /* EL COS — Entrenaments
 
-   LA XIFRA QUE MANA ÉS LA CÀRREGA, no el nombre de sortides. Tot el que hi ha
-   en aquesta pantalla està ordenat per aquesta idea: primer els quilòmetres
+   DUES MANERES DE MIRAR EL MATEIX, i es tria a dalt. «Dades» és la que surt
+   sempre: temps, quilòmetres, desnivell, ritme, kcal i pulsacions, tal com són.
+   «Esforç» ho passa tot a km-esforç per poder comparar setmanes que no
+   s'assemblen; és una opció, i qui no la vulgui no se la troba enlloc.
+
+   A «ESFORÇ» MANA LA CÀRREGA, no el nombre de sortides: primer els quilòmetres
    d'esforç de la setmana, després de què estan fets, i al final cada sessió.
    Comptar sortides ja es feia i no deia res: tres de dos quilòmetres i tres de
    sis amb mil de desnivell donaven el mateix «3».
@@ -3489,6 +3521,51 @@ App.registraVista('entrenaments', {
       return m === 'forca' ? 'Força' : m === 'rodet' ? 'Rodet' : m === 'gravel' ? 'Sortida en bici' : 'Sortida';
     }
 
+    // ------------------------------------------------------ dades o esforç
+    /* La tria es recorda al telèfon, i la pantalla del seguiment també la mira. */
+    var esforc = Cau.get('vista.entrenaments', 'dades') === 'esforc';
+    var mesura = Cau.get('vista.grafica', 'minuts');
+    var GRAFICA = [
+      ['minuts', 'Temps', hores], ['kmPeu', 'Km peu', km1], ['kmBici', 'Km bici', km1],
+      ['desnivell', 'Desnivell', function (v) { return mil(v) + ' m'; }],
+      ['kcal', 'Kcal', mil]
+    ];
+    function km1(v) { return coma(v, v % 1 ? 1 : 0) + ' km'; }
+
+    function suma_(l, camp) { return l.reduce(function (t, x) { return t + (Number(x[camp]) || 0); }, 0); }
+
+    /* La mitjana de pulsacions, pesada pel temps: deu minuts a 170 no compten
+       igual que dues hores a 130. */
+    function pulsacions(l) {
+      var amb = l.filter(function (x) { return x.pulsacions && x.minuts; });
+      var t = suma_(amb, 'minuts');
+      return t ? Math.round(amb.reduce(function (s, x) { return s + x.pulsacions * x.minuts; }, 0) / t) : null;
+    }
+
+    /* A peu, el ritme; en bici, la velocitat. Només amb les que porten totes
+       dues xifres: si no, la mitjana sortiria falsa. */
+    function ritme(mena, l) {
+      var amb = l.filter(function (x) { return x.km && x.minuts; });
+      var km = suma_(amb, 'km'), min = suma_(amb, 'minuts');
+      if (!km || !min) return '';
+      if (mena === 'gravel') return coma(km / min * 60, 1) + ' km/h';
+      if (mena !== 'trail') return '';
+      var s = Math.round(min * 60 / km);
+      return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + ' /km';
+    }
+    function detall(mena, l, ambTemps) {
+      var min = suma_(l, 'minuts'), alCarrer = mena !== 'rodet', des = alCarrer ? suma_(l, 'desnivell') : 0;
+      var kcal = suma_(l, 'kcal'), pul = pulsacions(l);
+      return [ambTemps && min ? hores(min) : '', des ? mil(des) + ' m D+' : '', ritme(mena, l),
+              pul ? pul + ' ppm' : '', kcal ? mil(kcal) + ' kcal' : '']
+        /* Que cap xifra es quedi en una ratlla i la seva unitat a la de sota. */
+        .filter(Boolean).map(function (t) { return t.replace(/ /g, '\u00a0'); });
+    }
+    function gros(mena, l) {
+      var km = mena === 'rodet' ? 0 : suma_(l, 'km'), min = suma_(l, 'minuts');
+      return km ? coma(km, 1) + '<small>km</small>' : min ? (min < 60 ? Math.round(min) + '<small>min</small>' : hores(min)) : '—';
+    }
+
     // ------------------------------------------------------------ capçalera
     function capcalera() {
       var s = d.setmana;
@@ -3524,21 +3601,13 @@ App.registraVista('entrenaments', {
               ic('dreta') + '</button>' +
           '</nav>' +
 
-          /* LA CÀRREGA, QUE ÉS EL QUE HA VINGUT A SABER. */
-          '<section class="carrega-gran" data-dura="' + (s.dura ? '1' : '0') + '" aria-label="La càrrega de la setmana">' +
-            '<p class="gravat">La càrrega' + (s.dura ? ' · setmana dura' : '') + '</p>' +
-            '<p class="n">' + coma(s.kmEsforc, 1) + '<small>km-esforç</small></p>' +
-            '<p class="menut formula">Trail: km + desnivell ÷ 100<br>Gravel: km ÷ 3 + desnivell ÷ 100<br>' +
-              'Rodet: minuts ÷ 10<br>La força compta en sessions i temps</p>' +
-          '</section>' +
-          '<div class="dades">' +
-            cel('Sessions', s.sessions, '', '') +
-            cel('Quilòmetres', coma(s.km, 1), 'km', '') +
-            cel('Desnivell', mil(s.desnivell), 'm', s.llargues
-                ? s.llargues + (s.llargues === 1 ? ' de llarga' : ' de llargues') : '') +
-            cel('Temps', hores(s.minuts) || '—', '', '') +
-          '</div>' +
+          '<div class="tria-fila tria-vista" role="group" aria-label="Què vols veure">' +
+            [['dades', 'Dades'], ['esforc', 'Esforç']].map(function (v) {
+              return '<button type="button" class="tria-bt" data-vista="' + v[0] + '" aria-pressed="' +
+                ((v[0] === 'esforc') === esforc ? 'true' : 'false') + '">' + v[1] + '</button>';
+            }).join('') + '</div>' +
 
+          (esforc ? resumEsforc(s) : resumDades(s)) +
           perEsport(s) +
           passosFitxa(s, esAquesta) +
           corba() +
@@ -3549,6 +3618,48 @@ App.registraVista('entrenaments', {
         '</div>';
 
       lliga();
+    }
+
+    /* EL QUE HAS FET, TAL COM ÉS. El temps va gros perquè és l'única xifra que
+       tenen tots els esports; els quilòmetres a peu i en bici van separats, que
+       sumats no volen dir res. */
+    function resumDades(s) {
+      var l = s.llista, de = function (m) { return l.filter(function (x) { return x.mena === m; }); };
+      var peu = de('trail'), bici = de('gravel');
+      var km = function (x) { var t = suma_(x, 'km'); return t ? coma(t, 1) : '—'; };
+      var kcal = suma_(l, 'kcal'), ambKcal = l.filter(function (x) { return x.kcal; }).length;
+      var pul = pulsacions(l), des = suma_(l.filter(function (x) { return x.mena !== 'rodet'; }), 'desnivell');
+      return '<section class="carrega-gran" aria-label="El temps de la setmana">' +
+          '<p class="gravat">Temps entrenat</p>' +
+          '<p class="n">' + (hores(s.minuts) || '0 min') + '</p>' +
+        '</section>' +
+        '<div class="dades sis">' +
+          cel('Sessions', s.sessions, '', '') +
+          cel('Desnivell', mil(des), 'm', '') +
+          cel('A peu', km(peu), km(peu) === '—' ? '' : 'km', ritme('trail', peu)) +
+          cel('En bici', km(bici), km(bici) === '—' ? '' : 'km', ritme('gravel', bici)) +
+          cel('Energia', kcal ? mil(kcal) : '—', kcal ? 'kcal' : '',
+              kcal && ambKcal < l.length ? 'de ' + ambKcal + ' de les ' + l.length : '') +
+          cel('Pulsacions', pul || '—', pul ? 'ppm' : '', pul ? 'de mitjana' : '') +
+        '</div>';
+    }
+
+    function resumEsforc(s) {
+      return '<section class="carrega-gran" data-dura="' + (s.dura ? '1' : '0') + '" aria-label="La càrrega de la setmana">' +
+            '<p class="gravat">La càrrega' + (s.dura ? ' · setmana dura' : '') + '</p>' +
+            '<p class="n">' + coma(s.kmEsforc, 1) + '<small>km-esforç</small></p>' +
+            '<p class="menut formula">Trail: km + desnivell ÷ 100<br>Gravel: km ÷ 3 + desnivell ÷ 100<br>' +
+              'Rodet: minuts ÷ 10<br>La força compta en sessions i temps</p>' +
+            '<p class="menut formula">Serveix per comparar setmanes diferents amb una sola xifra: ' +
+              'si puja molt de cop, toca descansar i menjar més.</p>' +
+          '</section>' +
+          '<div class="dades">' +
+            cel('Sessions', s.sessions, '', '') +
+            cel('Quilòmetres', coma(s.km, 1), 'km', '') +
+            cel('Desnivell', mil(s.desnivell), 'm', s.llargues
+                ? s.llargues + (s.llargues === 1 ? ' de llarga' : ' de llargues') : '') +
+            cel('Temps', hores(s.minuts) || '—', '', '') +
+          '</div>';
     }
 
     function cel(nom, valor, unitat, sota) {
@@ -3570,13 +3681,23 @@ App.registraVista('entrenaments', {
           (l.length === 1 ? '1 esport' : l.length + ' esports') + '</span></div>' +
         '<ul class="esports">' + l.map(function (e) {
           return '<li class="esport"><span class="t">' + esc(e.mena === 'altre' ? 'Altres' : MENES.filter(function (m) { return m[0] === e.mena; })[0][1]) + '</span>' +
+            (!esforc ? dadesEsport(e, s.llista) :
             '<span class="ke">' + (e.kmEsforc ? coma(e.kmEsforc, 1) + '<small>km-e</small>'
               : (e.minuts ? Math.round(e.minuts) : '—') + '<small>min</small>') + '</span>' +
             '<span class="m">' + esc([e.sessions + (e.sessions === 1 ? ' sessió' : ' sessions'),
               e.km ? coma(e.km, 1) + ' km' : '',
               e.desnivell ? mil(e.desnivell) + ' m D+' : '',
-              e.minuts && e.kmEsforc ? hores(e.minuts) : ''].filter(Boolean).join(' · ')) + '</span></li>';
+              e.minuts && e.kmEsforc ? hores(e.minuts) : ''].filter(Boolean).join(' · ')) + '</span>') + '</li>';
         }).join('') + '</ul></section>';
+    }
+    function dadesEsport(e, totes) {
+      var l = totes.filter(function (x) {
+        return e.mena === 'altre' ? !MENES.some(function (m) { return m[0] === x.mena && x.mena !== 'altre'; }) : x.mena === e.mena;
+      });
+      var ambKm = e.mena !== 'rodet' && suma_(l, 'km') > 0;
+      return '<span class="ke">' + gros(e.mena, l) + '</span>' +
+        '<span class="m">' + esc([e.sessions + (e.sessions === 1 ? ' sessió' : ' sessions')]
+          .concat(detall(e.mena, l, ambKm)).join(' · ')) + '</span>';
     }
 
     // -------------------------------------------------------------- passos
@@ -3604,9 +3725,22 @@ App.registraVista('entrenaments', {
        i porta a aquella setmana. */
     function corba() {
       var c = d.corba || [];
+      var g = GRAFICA.filter(function (x) { return x[0] === mesura; })[0] || GRAFICA[0];
+      var camp = esforc ? 'kmEsforc' : g[0];
+      var diu = esforc ? function (v) { return coma(v, v % 1 ? 1 : 0); } : g[2];
+      var tria = esforc ? '' : '<div class="tria-fila tria-mesura" role="group" aria-label="Què ensenya la gràfica">' +
+        GRAFICA.map(function (x) {
+          return '<button type="button" class="tria-bt" data-mesura="' + x[0] + '" aria-pressed="' +
+            (x === g ? 'true' : 'false') + '">' + x[1] + '</button>';
+        }).join('') + '</div>';
+      function val(x) { return Number(x[camp]) || 0; }
       var max = 0;
-      c.forEach(function (x) { if (x.kmEsforc > max) max = x.kmEsforc; });
-      if (!max) return '';
+      c.forEach(function (x) { if (val(x) > max) max = val(x); });
+      if (!max) {
+        return esforc ? '' : '<section class="seccio" aria-label="Dotze setmanes">' +
+          '<div class="seccio-cap"><h2>Dotze setmanes</h2></div>' + tria +
+          '<p class="menut" style="margin-top:var(--e3)">No n\'hi ha cap dada en aquestes dotze setmanes.</p></section>';
+      }
       var W = 343, B = 108, H = 132, n = c.length;
       var rampa = [[188, 206, 212], [122, 181, 193], [28, 132, 150]];
       function mescla(t) {
@@ -3617,28 +3751,32 @@ App.registraVista('entrenaments', {
       var pas = (W - 20) / (n - 1);             // tota la columna es pot tocar
       /* La xifra del màxim, una vegada: a la setmana més recent que l'assoleix. */
       var ultimMax = -1;
-      c.forEach(function (x, i) { if (x.kmEsforc === max) ultimMax = i; });
+      c.forEach(function (x, i) { if (val(x) === max) ultimMax = i; });
       var cos = '<path d="M0 ' + B + 'H' + W + '" stroke="var(--fil)" stroke-width="1"/>';
       c.forEach(function (x, i) {
         var ara = x.dilluns === d.dilluns;
-        var h = x.kmEsforc / max * 84;
+        var h = val(x) / max * 84;
         var col = ara ? '#054a57' : mescla(n > 2 ? i / (n - 2) : 0);
         cos += '<g class="dotze-barra" role="button" tabindex="0" data-set="' + esc(x.dilluns) + '"' +
           (ara ? ' aria-current="true"' : '') + ' aria-label="' +
-          esc('Setmana del ' + curta(x.dilluns) + ': ' + coma(x.kmEsforc, 1) + ' km-esforç') + '">' +
+          esc('Setmana del ' + curta(x.dilluns) + ': ' + diu(val(x)) + (esforc ? ' km-esforç' : '')) + '">' +
           '<rect class="toc" x="' + (X(i) - pas / 2) + '" y="0" width="' + pas + '" height="' + H + '"/>';
-        if (!x.kmEsforc) {
+        if (!val(x)) {
           cos += '<circle cx="' + X(i) + '" cy="' + (B - 3) + '" r="2.5" fill="none" stroke="var(--t2)"/>';
         } else {
           cos += '<path d="M' + X(i) + ' ' + B + 'V' + (B - h) + '" stroke="' + col + '" stroke-width="' + (ara ? 3 : 1.5) + '"/>' +
             '<path d="M' + (X(i) - 5) + ' ' + (B - h) + 'H' + (X(i) + 5) + '" stroke="' + col + '" stroke-width="' + (ara ? 2 : 1) + '"/>';
-          if (ara || (x.kmEsforc === max && i === ultimMax)) {
+          if (ara || (val(x) === max && i === ultimMax)) {
             /* La d'ara, a la dreta de tot: s'alinea a la dreta i puja per sobre
                de la veïna, que si no la xifra semblava seva. */
             var dalt = B - h;
-            if (i === n - 1 && i > 0) dalt = Math.min(dalt, B - c[i - 1].kmEsforc / max * 84);
+            if (i === n - 1 && i > 0) {
+              dalt = Math.min(dalt, B - val(c[i - 1]) / max * 84);
+              /* I si la veïna també porta xifra, una línia més amunt. */
+              if (i - 1 === ultimMax) dalt -= 14;
+            }
             cos += '<text x="' + X(i) + '" y="' + (dalt - 8) + '" text-anchor="' + (i === n - 1 ? 'end' : i === 0 ? 'start' : 'middle') + '"' +
-              (ara ? ' class="ara"' : '') + '>' + coma(x.kmEsforc, x.kmEsforc % 1 ? 1 : 0) + '</text>';
+              (ara ? ' class="ara"' : '') + '>' + esc(diu(val(x))) + '</text>';
           }
         }
         cos += '</g>';
@@ -3646,7 +3784,7 @@ App.registraVista('entrenaments', {
       cos += '<text x="0" y="' + (H - 2) + '">' + esc(curta(c[0].dilluns).toUpperCase()) + '</text>' +
         '<text x="' + W + '" y="' + (H - 2) + '" text-anchor="end" class="ara">' + esc(curta(c[n - 1].dilluns).toUpperCase()) + '</text>';
       return '<section class="seccio" aria-label="Dotze setmanes">' +
-        '<div class="seccio-cap"><h2>Dotze setmanes</h2><span class="gravat">' + esc(coma(max, 0)) + ' km-e màx</span></div>' +
+        '<div class="seccio-cap"><h2>Dotze setmanes</h2><span class="gravat">' + esc(esforc ? coma(max, 0) + ' km-e' : diu(max)) + ' màx</span></div>' + tria +
         '<svg class="dotze" viewBox="0 0 ' + W + ' ' + H + '">' + cos + '</svg>' +
       '</section>';
     }
@@ -3667,9 +3805,11 @@ App.registraVista('entrenaments', {
           (ordre.length === 1 ? ' sessió' : ' sessions') + '</span></div>' +
         '<ul class="sessions">' + ordre.map(function (x) {
           var menaNom = nomMena(x.mena);
-          return '<li><button class="sessio" data-obre="' + esc(x.id) + '"' + (x.llarga ? ' data-llarga="1"' : '') + ' aria-haspopup="dialog">' +
-            '<span class="gravat">' + esc(curta(x.data) + ' · ' + menaNom + (x.llarga ? ' · llarga' : '')) + '</span>' +
+          return '<li><button class="sessio" data-obre="' + esc(x.id) + '"' + (esforc && x.llarga ? ' data-llarga="1"' : '') + ' aria-haspopup="dialog">' +
+            '<span class="gravat">' + esc(curta(x.data) + ' · ' + menaNom + (esforc && x.llarga ? ' · llarga' : '')) + '</span>' +
             '<span class="t">' + esc(x.titol || senseTitol(x.mena)) + '</span>' +
+            (!esforc ? '<span class="m">' + esc(detall(x.mena, [x], x.mena !== 'rodet' && x.km > 0).join(' · ')) + '</span>' +
+              '<span class="ke">' + gros(x.mena, [x]) + '</span>' :
             '<span class="m">' + esc([x.km ? coma(x.km, 1) + ' km' : '',
                x.desnivell ? mil(x.desnivell) + ' m D+' : '',
                x.minuts ? hores(x.minuts) : ''].filter(Boolean).join(' · ') || 'sense xifres') + '</span>' +
@@ -3679,7 +3819,7 @@ App.registraVista('entrenaments', {
                altres sessions de força. */
             '<span class="ke">' + (x.kmEsforc === null
               ? (x.minuts ? Math.round(x.minuts) : '—') + '<small>min</small>'
-              : coma(x.kmEsforc, 1) + '<small>km-e</small>') + '</span>' +
+              : coma(x.kmEsforc, 1) + '<small>km-e</small>') + '</span>') +
           '</button></li>';
         }).join('') + '</ul>' +
       '</section>';
@@ -3753,7 +3893,7 @@ App.registraVista('entrenaments', {
                     s.km ? coma(s.km, 1) + ' km' : '',
                     s.desnivell ? Math.round(s.desnivell) + ' m D+' : '',
                     s.minuts ? hores(s.minuts) : '',
-                    s.kmEsforc !== null ? coma(s.kmEsforc, 1) + ' km-esforç' : ''
+                    esforc && s.kmEsforc !== null ? coma(s.kmEsforc, 1) + ' km-esforç' : ''
                   ].filter(Boolean).join(' · ') || 'sense xifres') + '</span></span>' +
               '</label>' +
               /* SENSE `required`, I A POSTA. Amb l'atribut, una fila que has
@@ -4013,6 +4153,22 @@ App.registraVista('entrenaments', {
         });
       });
 
+      /* Canviar de vista no demana res al servidor: les dades ja hi són. */
+      arrel.querySelectorAll('[data-vista]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          esforc = b.dataset.vista === 'esforc';
+          Cau.set('vista.entrenaments', esforc ? 'esforc' : 'dades');
+          repinta('[data-vista="' + b.dataset.vista + '"]');
+        });
+      });
+      arrel.querySelectorAll('[data-mesura]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          mesura = b.dataset.mesura;
+          Cau.set('vista.grafica', mesura);
+          repinta('[data-mesura="' + mesura + '"]');
+        });
+      });
+
       arrel.querySelectorAll('[data-captura]').forEach(function (b) {
         b.addEventListener('click', obreCaptura);
       });
@@ -4032,6 +4188,13 @@ App.registraVista('entrenaments', {
           if (s) obreSessio(s);
         });
       });
+    }
+
+    /* Repintar treu el botó que acabes de tocar: s'hi torna el focus. */
+    function repinta(quin) {
+      App.mantenintLaVista(pinta);
+      var b = arrel.querySelector(quin);
+      if (b) b.focus({ preventScroll: true });
     }
 
     // ----------------------------------------------------------------- càrrega

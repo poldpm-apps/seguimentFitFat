@@ -176,6 +176,7 @@ App.registraVista('seguiment', {
     var d = null;                 // la resposta del servidor
     var triat = null;             // quin control s'està mirant (data)
     var setmanes = null;          // la càrrega dia a dia, per dilluns (per a les carenes)
+    var carenesEnMinuts = false;
     var tots = false;             // l'històric sencer o només els cinc últims
 
     /* LES FOTOS COMENCEN AMAGADES, SEMPRE.
@@ -503,16 +504,29 @@ App.registraVista('seguiment', {
       var c = (d.carregues || {})[dillunsDe(cur.data)];
       if (!c) return '';
       var t = [];
+      var esforc = ambEsforc() || c.minuts === undefined;
       if (c.desnivell) t.push(Math.round(c.desnivell).toLocaleString('ca-ES') + ' m D+');
-      if (c.km) t.push(coma(c.km, 1) + ' km');
+      if (esforc) { if (c.km) t.push(coma(c.km, 1) + ' km'); }
+      else {
+        if (c.kmPeu) t.push(coma(c.kmPeu, 1) + ' km a peu');
+        if (c.kmBici) t.push(coma(c.kmBici, 1) + ' km en bici');
+      }
       if (cur.trailGros) t.push(cur.trailGros + (cur.trailGros === 1 ? ' llarga' : ' llargues'));
       return '<button class="carrega" data-entrena="1">' +
-        '<span class="gravat">Càrrega de la setmana</span>' +
-        '<span class="carrega-linia"><span class="carrega-km">' + esc(coma(c.kmEsforc, 1)) +
-          '<small>km-esforç</small></span>' +
+        '<span class="gravat">' + (esforc ? 'Càrrega de la setmana' : 'Entrenat aquella setmana') + '</span>' +
+        '<span class="carrega-linia"><span class="carrega-km">' +
+          (esforc ? esc(coma(c.kmEsforc, 1)) + '<small>km-esforç</small>'
+            : c.minuts ? esc(hores(c.minuts)) : c.sessions + '<small>' + (c.sessions === 1 ? 'sessió' : 'sessions') + '</small>') + '</span>' +
           (t.length ? '<span class="carrega-resta">' + esc(t.join(' · ')) + '</span>' : '') + '</span>' +
         '<span class="enllac">Els entrenaments' + ic('dreta') + '</span>' +
       '</button>';
+    }
+
+    /* La tria de la pantalla d'entrenaments —dades o esforç— val per a totes dues. */
+    function ambEsforc() { return Cau.get('vista.entrenaments', 'dades') === 'esforc'; }
+    function hores(min) {
+      var t = Math.round(min), h = Math.floor(t / 60), m = t % 60;
+      return h ? h + ' h ' + (m < 10 ? '0' : '') + m : m + ' min';
     }
 
     function dillunsDe(iso) {
@@ -529,9 +543,9 @@ App.registraVista('seguiment', {
 
     // -------------------------------------------------------------- les carenes
     /* EL POLS DE LES SETMANES.
-       Una carena per control —els dotze últims—, dibuixada amb la càrrega de
+       Una carena per control —els dotze últims—, dibuixada amb el que vas fer
        cada dia d'aquella setmana, de dilluns a diumenge: els cims són les
-       sortides i l'alçada, els km-esforç. Les velles, clares i al darrere; la
+       sessions i l'alçada, els minuts (o els km-esforç, si ho has triat així). Les velles, clares i al darrere; la
        d'ara, fosca i al davant; la que estàs mirant, el doble de gruixuda.
        NO S'INVENTA CAP CIM. La càrrega dia a dia la diu el servidor dels
        entrenaments; mentre no arriba, o si aquella setmana no hi ha res
@@ -585,10 +599,10 @@ App.registraVista('seguiment', {
       var resum = vistes.map(function (c) {
         var dd = setmanes && setmanes[dillunsDe(c.data)];
         var tot = dd ? dd.reduce(function (s, v) { return s + v; }, 0) : null;
-        return curta(c.data) + (tot === null ? '' : ' ' + coma(Math.round(tot * 10) / 10, 1) + ' km-esforç');
+        return curta(c.data) + (tot === null ? '' : ' ' + (carenesEnMinuts ? hores(tot) : coma(Math.round(tot * 10) / 10, 1) + ' km-esforç'));
       }).join(', ');
       return '<svg class="pols" viewBox="0 0 ' + W + ' ' + alt + '" role="img" aria-label="' +
-          esc('Els últims ' + N + ' controls apilats com a carenes, cada una amb la càrrega dia a dia de la seva setmana: ' + resum) + '">' +
+          esc('Els últims ' + N + ' controls apilats com a carenes, cada una amb l\'entrenament dia a dia de la seva setmana: ' + resum) + '">' +
           cos + '</svg>' +
         /* EL NÚMERO DE LA CARENA GRUIXUDA VA AL PEU, NO A SOBRE. Escrit al
            dibuix tapava el dissabte i el diumenge de la del davant, que és
@@ -608,8 +622,11 @@ App.registraVista('seguiment', {
       if (!h.length) return;
       var dl = dillunsDe(h[h.length - 1].data);
       function omple(r) {
+        var c = r.corba || [];
         setmanes = {};
-        (r.corba || []).forEach(function (x) { if (x.dies) setmanes[x.dilluns] = x.dies; });
+        /* Una còpia desada d'abans pot no portar els minuts. */
+        carenesEnMinuts = !ambEsforc() && c.length > 0 && c.every(function (x) { return !!x.diesMin; });
+        c.forEach(function (x) { if (x.dies) setmanes[x.dilluns] = carenesEnMinuts ? x.diesMin : x.dies; });
       }
       var desat = Cau.get('entrenaments.' + dl, null);
       if (desat && desat.corba) { omple(desat); App.mantenintLaVista(pinta); }

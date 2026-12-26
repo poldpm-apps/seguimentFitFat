@@ -96,12 +96,14 @@ export function dades(AVUI, menys) {
       forca: dins.filter((s) => s.mena === 'forca').length,
       altres: dins.filter((s) => s.mena === 'altre').length,
       km: Math.round(sumaCamp('km') * 10) / 10, desnivell: sumaCamp('desnivell'), minuts: sumaCamp('minuts'),
-      kmEsforc: kmE, llargues: dins.filter((s) => s.llarga).length, mesLlarga, llista: dins, dura: kmE >= 60
+      kmPeu: Math.round(dins.filter((s) => s.mena === 'trail').reduce((t, s) => t + (s.km || 0), 0) * 10) / 10,
+      kmBici: Math.round(dins.filter((s) => s.mena === 'gravel').reduce((t, s) => t + (s.km || 0), 0) * 10) / 10,
+      kcal: sumaCamp('kcal'), kmEsforc: kmE, llargues: dins.filter((s) => s.llarga).length, mesLlarga, llista: dins, dura: kmE >= 60
     };
   };
-  const perDies = (s) => {
+  const perDies = (s, camp) => {
     const d = [0, 0, 0, 0, 0, 0, 0];
-    s.llista.forEach((x) => { if (x.kmEsforc === null) return; for (let i = 0; i < 7; i++) if (suma(s.dilluns, i) === x.data) d[i] += x.kmEsforc; });
+    s.llista.forEach((x) => { if (!x[camp]) return; for (let i = 0; i < 7; i++) if (suma(s.dilluns, i) === x.data) d[i] += x[camp]; });
     return d.map((v) => Math.round(v * 10) / 10);
   };
 
@@ -119,7 +121,8 @@ export function dades(AVUI, menys) {
     for (let i = 0; i < 12; i++) {
       const s = entSetmana(cur);
       corba.unshift({ dilluns: cur, kmEsforc: s.kmEsforc, sessions: s.sessions, desnivell: s.desnivell,
-                      passos: PASSOS[cur] ? PASSOS[cur].total : null, dies: perDies(s) });
+                      passos: PASSOS[cur] ? PASSOS[cur].total : null, dies: perDies(s, 'kmEsforc'), diesMin: perDies(s, 'minuts'),
+                      minuts: s.minuts, km: s.km, kmPeu: s.kmPeu, kmBici: s.kmBici, kcal: s.kcal });
       cur = suma(cur, -7);
     }
     const ara = entSetmana(dl);
@@ -146,6 +149,7 @@ export function dades(AVUI, menys) {
   historic.forEach((c) => {
     const s = entSetmana(dillunsDe(c.data));
     carregues[dillunsDe(c.data)] = s.sessions ? { sessions: s.sessions, trail: s.trail, bici: s.bici, forca: s.forca,
+      minuts: s.minuts, kmPeu: s.kmPeu, kmBici: s.kmBici,
       km: s.km, desnivell: s.desnivell, kmEsforc: s.kmEsforc, llargues: s.llargues } : null;
   });
   const diaDelControl = 7;

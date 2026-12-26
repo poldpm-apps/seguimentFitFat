@@ -49,10 +49,14 @@ function dadesWidget_() {
     ok: true,
     dilluns: p.dilluns,
     kmE: p.setmana.kmEsforc,
+    minuts: p.setmana.minuts,
+    kmPeu: p.setmana.kmPeu,
+    kmBici: p.setmana.kmBici,
     sessions: p.setmana.sessions,
     desnivell: Math.round(p.setmana.desnivell),
     passos: passos && passos.mitjana ? Math.round(passos.mitjana) : null,
     setmanes: p.corba.map(function (s) { return s.kmEsforc; }),
+    setmanesMin: p.corba.map(function (s) { return s.minuts; }),
     control: Utils.sumaDies(p.dilluns, e.dia - 1 + (e.fetAquestaSetmana ? 7 : 0)),
     controlPendent: e.pendent
   };

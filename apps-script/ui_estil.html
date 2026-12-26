@@ -492,6 +492,10 @@ input[type="date"].entrada { min-height: 48px; }
                border-top: 1px solid var(--fil-fort); border-bottom: 1px solid var(--fil); }
 .setmana-nav span { font-size: 15px; font-weight: 600; }
 
+.tria-vista { margin-top: var(--e4); }
+.tria-mesura { margin-top: var(--e3); }
+.tria-mesura .tria-bt { padding: 0 2px; font-size: 14px; }
+
 .carrega-gran { margin-top: var(--e5); }
 .carrega-gran .n { font-size: 60px; font-weight: 500; letter-spacing: -.035em; line-height: 1; margin-top: var(--e2); }
 .carrega-gran .n small { font-size: 18px; font-weight: 500; letter-spacing: 0; color: var(--tinta-2); margin-left: 6px; }
@@ -504,6 +508,13 @@ input[type="date"].entrada { min-height: 48px; }
 .dada + .dada { padding-left: var(--e4); border-left: 1px solid var(--fil); }
 .dades .dada:nth-child(3) { padding-left: 0; border-left: 0; }
 @media (min-width: 560px) { .dades .dada:nth-child(3) { padding-left: var(--e4); border-left: 1px solid var(--fil); } }
+/* Sis xifres: de dues en dues al mòbil i de tres en tres quan hi caben. */
+@media (max-width: 559px) { .dades.sis .dada:nth-child(odd) { padding-left: 0; border-left: 0; } }
+@media (min-width: 560px) {
+  .dades.sis { grid-template-columns: repeat(3, 1fr); }
+  .dades.sis .dada:nth-child(n) { padding-left: var(--e4); border-left: 1px solid var(--fil); }
+  .dades.sis .dada:nth-child(3n+1) { padding-left: 0; border-left: 0; }
+}
 .dada .v { font-size: 24px; font-weight: 600; letter-spacing: -.01em; margin-top: 2px; }
 .dada .v small { font-size: 14px; font-weight: 500; color: var(--tinta-2); margin-left: 2px; }
 .dada .s { font-size: 14px; color: var(--tinta-2); }

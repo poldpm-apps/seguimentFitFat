@@ -1398,6 +1398,8 @@ console.log('\nEntrenaments: dues sortides no són dues sortides');
       barreja.km === 58 && barreja.desnivell === 500 && barreja.minuts === 301, JSON.stringify(barreja));
   cal('i els separa per esport',
       barreja.esports.map((x) => x.mena + x.kmEsforc).join() === 'trail12,gravel19,rodet4.5,forca0', JSON.stringify(barreja.esports));
+  cal('els quilòmetres a peu i en bici no es barregen, i els del rodet no hi són',
+      barreja.kmPeu === 10 && barreja.kmBici === 48, barreja.kmPeu + ' ' + barreja.kmBici);
   cal('una sortida llarga en bici també és de les que buiden', barreja.llargues === 2);
 
   /* LA SETMANA, QUE ÉS ON ES VEIA EL FORAT. Quatre sortides planes contra tres
@@ -2158,7 +2160,7 @@ console.log('\nEl disseny: les carenes són de debò i la paleta és la de la ic
   /* LES CARENES. Cada una és la càrrega dia a dia d'una setmana, i ve del
      servidor dels entrenaments. Ni un cim inventat: l'esbós feia servir
      soroll aleatori per fer-les boniques, i a l'app no n'hi pot haver. */
-  cal('el servidor dona la càrrega dia a dia de cada setmana', /dies: perDies_\(s\)/.test(srv));
+  cal('el servidor dona la càrrega dia a dia de cada setmana', /dies: perDies_\(s, 'kmEsforc'\), diesMin: perDies_\(s, 'minuts'\)/.test(srv));
   cal('les carenes es dibuixen amb això', /x\.dies/.test(seg) && /setmanes\[dillunsDe\(c\.data\)\]/.test(seg));
   cal("i no hi ha res a l'atzar al dibuix", !/Math\.random/.test(seg + ent));
   const ctx = carregaTotElServidor();
@@ -2401,6 +2403,7 @@ console.log("\nEl widget: un enllaç que només llegeix el resum");
   cal('hi ha la setmana, el desnivell i els passos',
       r.dilluns === '2026-12-21' && r.kmE === 16 && r.sessions === 1 && r.desnivell === 600 && r.passos === 9000, JSON.stringify(r));
   cal("dotze setmanes, i l'última és l'actual", r.setmanes.length === 12 && r.setmanes[11] === 16 && r.setmanes[10] === 8);
+  cal('i les dades sense passar a esforç', r.kmPeu === 10 && r.kmBici === 0 && r.minuts === 0 && r.setmanesMin.length === 12);
   cal('el control és diumenge; si ja està fet, el de la setmana que ve',
       r.control === '2026-12-27' && (fet = true, JSON.parse(demana(clau)).control === '2027-01-03'));
   cal('ni títols, ni pes, ni mides', !/secret|pes\b|cintura/i.test(JSON.stringify(r)));

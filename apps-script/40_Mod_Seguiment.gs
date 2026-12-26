@@ -605,6 +605,7 @@ var Seguiment = (function () {
         var s = Entrenaments.setmana(dl, totes);
         m[dl] = s.sessions ? {
           sessions: s.sessions, trail: s.trail, bici: s.bici, forca: s.forca,
+          minuts: s.minuts, kmPeu: s.kmPeu, kmBici: s.kmBici,
           km: s.km, desnivell: s.desnivell, kmEsforc: s.kmEsforc, llargues: s.llargues
         } : null;
       });
