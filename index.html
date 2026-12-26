@@ -93,6 +93,10 @@
   --ocre:       #85580f;  /* 5,2:1 sobre el camp */
   --ocre-fons:  #f4ead7;
 
+  /* A peu i en bici, només a la gràfica «General» (els colors del widget, enfosquits). */
+  --peu:  #b9770e;
+  --bici: #1c8496;
+
   /* --- espai: una sola escala --- */
   --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 24px; --e6: 32px; --e7: 48px;
 
@@ -538,6 +542,18 @@ input[type="date"].entrada { min-height: 48px; }
 .tria-vista { margin-top: var(--e4); }
 .tria-mesura { margin-top: var(--e3); }
 .tria-mesura .tria-bt { padding: 0 2px; font-size: 14px; }
+/* Cinc mesures a dalt i, a sota, «General» i «Peses». */
+.tria-mesura { grid-auto-flow: row; grid-template-columns: repeat(10, 1fr); }
+.tria-mesura .tria-bt { grid-column: span 2; }
+.tria-mesura .tria-bt:nth-child(n+6) { grid-column: span 5; border-top: 1px solid var(--tinta); }
+.tria-mesura .tria-bt:nth-child(6) { border-left: 0; }
+
+/* «General»: els dos únics colors que separen esports. */
+.clau-general { display: flex; flex-wrap: wrap; gap: var(--e1) var(--e4); margin-top: var(--e3); font-size: 14px; color: var(--tinta-2); }
+.clau-general b { color: var(--tinta); font-weight: 600; }
+.clau-general i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: var(--peu); }
+.clau-general i.bici { background: var(--bici); }
+.clau-general i.temps { width: 16px; height: 2px; vertical-align: 4px; background: var(--tinta); }
 
 .carrega-gran { margin-top: var(--e5); }
 .carrega-gran .n { font-size: 60px; font-weight: 500; letter-spacing: -.035em; line-height: 1; margin-top: var(--e2); }
@@ -633,7 +649,7 @@ input[type="date"].entrada { min-height: 48px; }
 <body>
 <!-- GENERAT PER eines/construeix.mjs — NO EDITIS AQUEST FITXER.
      La font són els fitxers de apps-script/. Torna a executar npm run construeix. -->
-<script>window.MARCA_JEFE = "2026-12-26 09:49 · en curs";</script>
+<script>window.MARCA_JEFE = "2026-12-26 10:05 · en curs";</script>
 <!--
   THESIS: cada control setmanal és una carena; dotze setmanes apilades són el pols
     del cos, i la d'ara, davant i fosca, és el veredicte. Refusa el tauler de
@@ -739,7 +755,7 @@ input[type="date"].entrada { min-height: 48px; }
 
 <script>
 /* GENERAT PER eines/construeix.mjs — NO EDITIS AQUEST FITXER. */
-window.MARCA_JEFE = "2026-12-26 09:49 · en curs";
+window.MARCA_JEFE = "2026-12-26 10:05 · en curs";
 </script>
 
 <script>
@@ -3528,7 +3544,8 @@ App.registraVista('entrenaments', {
     var GRAFICA = [
       ['minuts', 'Temps', hores], ['kmPeu', 'Km peu', km1], ['kmBici', 'Km bici', km1],
       ['desnivell', 'Desnivell', function (v) { return mil(v) + ' m'; }],
-      ['kcal', 'Kcal', mil]
+      ['kcal', 'Kcal', mil],
+      ['general', 'General', hores], ['minutsForca', 'Peses', hores]
     ];
     function km1(v) { return coma(v, v % 1 ? 1 : 0) + ' km'; }
 
@@ -3733,6 +3750,7 @@ App.registraVista('entrenaments', {
           return '<button type="button" class="tria-bt" data-mesura="' + x[0] + '" aria-pressed="' +
             (x === g ? 'true' : 'false') + '">' + x[1] + '</button>';
         }).join('') + '</div>';
+      if (camp === 'general') return general(c, tria);
       function val(x) { return Number(x[camp]) || 0; }
       var max = 0;
       c.forEach(function (x) { if (val(x) > max) max = val(x); });
@@ -3787,6 +3805,54 @@ App.registraVista('entrenaments', {
         '<div class="seccio-cap"><h2>Dotze setmanes</h2><span class="gravat">' + esc(esforc ? coma(max, 0) + ' km-e' : diu(max)) + ' màx</span></div>' + tria +
         '<svg class="dotze" viewBox="0 0 ' + W + ' ' + H + '">' + cos + '</svg>' +
       '</section>';
+    }
+
+    /* GENERAL: els quilòmetres en barres, a peu i en bici, i a sobre la línia
+       del temps total. La línia té la seva escala —el màxim de cadascuna toca
+       dalt—: compara setmanes entre elles, no pas hores amb quilòmetres. Les
+       xifres són a la clau, les de la setmana que mires. */
+    function general(c, tria) {
+      function n(x, k) { return Number(x[k]) || 0; }
+      var cap = '<section class="seccio" aria-label="Dotze setmanes">' +
+        '<div class="seccio-cap"><h2>Dotze setmanes</h2></div>' + tria;
+      var maxKm = 0, maxT = 0;
+      c.forEach(function (x) {
+        maxKm = Math.max(maxKm, n(x, 'kmPeu') + n(x, 'kmBici'));
+        maxT = Math.max(maxT, n(x, 'minuts'));
+      });
+      if (!maxKm && !maxT) {
+        return cap + '<p class="menut" style="margin-top:var(--e3)">No n\'hi ha cap dada en aquestes dotze setmanes.</p></section>';
+      }
+      var W = 343, B = 108, H = 132, D = 96, A = 16, pas = (W - 20) / (c.length - 1);
+      var X = function (i) { return 10 + i * pas; };
+      var T = function (x) { return B - 3 - (maxT ? n(x, 'minuts') / maxT : 0) * (D - 3); };
+      var cos = '<path d="M0 ' + B + 'H' + W + '" stroke="var(--fil)" stroke-width="1"/>';
+      c.forEach(function (x, i) {
+        var peu = maxKm ? n(x, 'kmPeu') / maxKm * D : 0, bici = maxKm ? n(x, 'kmBici') / maxKm * D : 0;
+        var ara = x.dilluns === d.dilluns;
+        cos += '<g class="dotze-barra" role="button" tabindex="0" data-set="' + esc(x.dilluns) + '"' +
+          (ara ? ' aria-current="true"' : '') + ' aria-label="' +
+          esc('Setmana del ' + curta(x.dilluns) + ': ' + km1(n(x, 'kmPeu')) + ' a peu, ' +
+              km1(n(x, 'kmBici')) + ' en bici, ' + hores(n(x, 'minuts'))) + '">' +
+          '<rect class="toc" x="' + (X(i) - pas / 2) + '" y="0" width="' + pas + '" height="' + H + '"/>' +
+          (peu ? '<rect x="' + (X(i) - A / 2) + '" y="' + (B - peu) + '" width="' + A + '" height="' + peu + '" fill="var(--peu)"/>' : '') +
+          (bici ? '<rect x="' + (X(i) - A / 2) + '" y="' + (B - peu - bici) + '" width="' + A + '" height="' + bici + '" fill="var(--bici)"/>' : '') +
+        '</g>';
+      });
+      var cami = c.map(function (x, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + T(x).toFixed(1); }).join('');
+      var u = c.length - 1;
+      /* El voral del color del camp fa que la línia es vegi també damunt de les barres. */
+      cos += '<g fill="none" stroke-linejoin="round" stroke-linecap="round" pointer-events="none">' +
+        '<path d="' + cami + '" stroke="var(--camp)" stroke-width="5"/>' +
+        '<path d="' + cami + '" stroke="var(--tinta)" stroke-width="2"/></g>' +
+        '<circle cx="' + X(u) + '" cy="' + T(c[u]) + '" r="4" fill="var(--tinta)" stroke="var(--camp)" stroke-width="1.5" pointer-events="none"/>' +
+        '<text x="0" y="' + (H - 2) + '">' + esc(curta(c[0].dilluns).toUpperCase()) + '</text>' +
+        '<text x="' + W + '" y="' + (H - 2) + '" text-anchor="end" class="ara">' + esc(curta(c[u].dilluns).toUpperCase()) + '</text>';
+      return cap + '<p class="clau-general">' +
+          '<span><i></i>A peu <b>' + esc(km1(n(c[u], 'kmPeu'))) + '</b></span>' +
+          '<span><i class="bici"></i>En bici <b>' + esc(km1(n(c[u], 'kmBici'))) + '</b></span>' +
+          '<span><i class="temps"></i>Temps <b>' + esc(hores(n(c[u], 'minuts'))) + '</b></span></p>' +
+        '<svg class="dotze" viewBox="0 0 ' + W + ' ' + H + '">' + cos + '</svg></section>';
     }
 
     // -------------------------------------------------------------- llista

@@ -59,7 +59,8 @@ la setmana surt de regles fixes, no d'una IA.
 - **Entrenaments**: dues vistes, «Dades» (la que surt sempre: xifres reals, amb
   ritme, velocitat, kcal i pulsacions) i «Esforç» (km-esforç, opcional; en Pol no
   hi troba gaire utilitat); setmana amb navegació, sessions, km, desnivell,
-  temps; el mateix per esport; passos setmanals; gràfica de dotze setmanes; llista de sessions; apuntar a
+  temps; el mateix per esport; passos setmanals; gràfica de dotze setmanes
+  (una mesura, les peses, o «General»: km a peu i en bici en barres i el temps en línia); llista de sessions; apuntar a
   mà (mena, títol, km, desnivell, minuts, kcal, pulsacions, notes); importar
   captura (Strava, app de força, passos) que no escriu fins que es confirma.
 - La resposta de la IA es pot tallar: es reintenta i, si encara es talla, la

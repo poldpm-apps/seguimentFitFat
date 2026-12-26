@@ -302,7 +302,7 @@ var Entrenaments = (function () {
     var r = {
       dilluns: dilluns, fins: fins,
       sessions: dins.length, trail: 0, gravel: 0, rodet: 0, bici: 0, forca: 0, altres: 0,
-      km: 0, kmPeu: 0, kmBici: 0, desnivell: 0, minuts: 0, kcal: 0, kmEsforc: 0,
+      km: 0, kmPeu: 0, kmBici: 0, desnivell: 0, minuts: 0, minutsForca: 0, kcal: 0, kmEsforc: 0,
       llargues: 0, mesLlarga: null, llista: dins
     };
 
@@ -322,6 +322,7 @@ var Entrenaments = (function () {
       r.kcal += num_(s.kcal, 0);
       if (mena === 'trail') r.kmPeu += kmFets_(s);
       if (mena === 'gravel') r.kmBici += kmFets_(s);
+      if (mena === 'forca') r.minutsForca += num_(s.minuts, 0);
       if (s.kmEsforc !== null) r.kmEsforc += s.kmEsforc;
       if (s.llarga) r.llargues++;
       if (s.kmEsforc !== null && (!r.mesLlarga || s.kmEsforc > r.mesLlarga.kmEsforc)) {
@@ -393,7 +394,7 @@ var Entrenaments = (function () {
       var s = setmana(cur, h);
       corba.unshift({ dilluns: cur, kmEsforc: s.kmEsforc, sessions: s.sessions,
                       desnivell: s.desnivell, passos: p[cur] ? p[cur].total : null,
-                      minuts: s.minuts, km: s.km, kmPeu: s.kmPeu, kmBici: s.kmBici, kcal: s.kcal,
+                      minuts: s.minuts, minutsForca: s.minutsForca, km: s.km, kmPeu: s.kmPeu, kmBici: s.kmBici, kcal: s.kcal,
                       dies: perDies_(s, 'kmEsforc'), diesMin: perDies_(s, 'minuts') });
       cur = Utils.sumaDies(cur, -7);
     }

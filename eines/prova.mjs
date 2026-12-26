@@ -1400,6 +1400,7 @@ console.log('\nEntrenaments: dues sortides no són dues sortides');
       barreja.esports.map((x) => x.mena + x.kmEsforc).join() === 'trail12,gravel19,rodet4.5,forca0', JSON.stringify(barreja.esports));
   cal('els quilòmetres a peu i en bici no es barregen, i els del rodet no hi són',
       barreja.kmPeu === 10 && barreja.kmBici === 48, barreja.kmPeu + ' ' + barreja.kmBici);
+  cal('el temps de peses és només el de força', barreja.minutsForca === 50, barreja.minutsForca);
   cal('una sortida llarga en bici també és de les que buiden', barreja.llargues === 2);
 
   /* LA SETMANA, QUE ÉS ON ES VEIA EL FORAT. Quatre sortides planes contra tres
@@ -2093,6 +2094,7 @@ console.log('\nEl cos de punta a punta: el control, la sessió i la càrrega');
   cal('les sessions es desen', s1.desat && s2.desat && s1.id !== s2.id);
   const ent = ctx.Entrenaments.pantalla('2026-09-27');
   const ultima = ent.corba[ent.corba.length - 1];
+  cal('i cada setmana porta el temps de peses a la gràfica', ultima.minutsForca === 45, ultima.minutsForca);
   cal('la gràfica té dotze setmanes', ent.corba.length === 12, ent.corba.length);
   cal('i la darrera és la de la sessió, amb 12 km + 900 m / 100 = 21 km-esforç',
       ultima.dilluns === '2026-09-21' && ultima.kmEsforc === 21 && ultima.sessions === 2,

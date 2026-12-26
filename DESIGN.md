@@ -132,6 +132,9 @@ dorsal de Nutrició.
 - **L'ocre** `#85580f` (fons `#f4ead7`) vol dir «hi ha alguna cosa a corregir o
   a vigilar»: el veredicte «Hi ha coses a corregir», els errors, una fila dubtosa
   d'una captura i el botó del que no es pot desfer. Sempre amb text al costat.
+- **A peu** `#b9770e` i **en bici** `#1c8496`: només a la gràfica «General» de les
+  dotze setmanes, amb la línia del temps en tinta i la clau escrita a sobre. Són
+  els mateixos colors, enfosquits per llegir-se sobre el camp, que al widget del mòbil.
 - Res més: cap degradat, cap color fora d'aquesta família.
 
 ## Typography

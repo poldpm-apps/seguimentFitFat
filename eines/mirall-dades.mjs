@@ -98,6 +98,7 @@ export function dades(AVUI, menys) {
       km: Math.round(sumaCamp('km') * 10) / 10, desnivell: sumaCamp('desnivell'), minuts: sumaCamp('minuts'),
       kmPeu: Math.round(dins.filter((s) => s.mena === 'trail').reduce((t, s) => t + (s.km || 0), 0) * 10) / 10,
       kmBici: Math.round(dins.filter((s) => s.mena === 'gravel').reduce((t, s) => t + (s.km || 0), 0) * 10) / 10,
+      minutsForca: dins.filter((s) => s.mena === 'forca').reduce((t, s) => t + (s.minuts || 0), 0),
       kcal: sumaCamp('kcal'), kmEsforc: kmE, llargues: dins.filter((s) => s.llarga).length, mesLlarga, llista: dins, dura: kmE >= 60
     };
   };
@@ -122,7 +123,7 @@ export function dades(AVUI, menys) {
       const s = entSetmana(cur);
       corba.unshift({ dilluns: cur, kmEsforc: s.kmEsforc, sessions: s.sessions, desnivell: s.desnivell,
                       passos: PASSOS[cur] ? PASSOS[cur].total : null, dies: perDies(s, 'kmEsforc'), diesMin: perDies(s, 'minuts'),
-                      minuts: s.minuts, km: s.km, kmPeu: s.kmPeu, kmBici: s.kmBici, kcal: s.kcal });
+                      minuts: s.minuts, minutsForca: s.minutsForca, km: s.km, kmPeu: s.kmPeu, kmBici: s.kmBici, kcal: s.kcal });
       cur = suma(cur, -7);
     }
     const ara = entSetmana(dl);

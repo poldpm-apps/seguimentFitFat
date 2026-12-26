@@ -50,6 +50,10 @@
   --ocre:       #85580f;  /* 5,2:1 sobre el camp */
   --ocre-fons:  #f4ead7;
 
+  /* A peu i en bici, només a la gràfica «General» (els colors del widget, enfosquits). */
+  --peu:  #b9770e;
+  --bici: #1c8496;
+
   /* --- espai: una sola escala --- */
   --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 24px; --e6: 32px; --e7: 48px;
 
@@ -495,6 +499,18 @@ input[type="date"].entrada { min-height: 48px; }
 .tria-vista { margin-top: var(--e4); }
 .tria-mesura { margin-top: var(--e3); }
 .tria-mesura .tria-bt { padding: 0 2px; font-size: 14px; }
+/* Cinc mesures a dalt i, a sota, «General» i «Peses». */
+.tria-mesura { grid-auto-flow: row; grid-template-columns: repeat(10, 1fr); }
+.tria-mesura .tria-bt { grid-column: span 2; }
+.tria-mesura .tria-bt:nth-child(n+6) { grid-column: span 5; border-top: 1px solid var(--tinta); }
+.tria-mesura .tria-bt:nth-child(6) { border-left: 0; }
+
+/* «General»: els dos únics colors que separen esports. */
+.clau-general { display: flex; flex-wrap: wrap; gap: var(--e1) var(--e4); margin-top: var(--e3); font-size: 14px; color: var(--tinta-2); }
+.clau-general b { color: var(--tinta); font-weight: 600; }
+.clau-general i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: var(--peu); }
+.clau-general i.bici { background: var(--bici); }
+.clau-general i.temps { width: 16px; height: 2px; vertical-align: 4px; background: var(--tinta); }
 
 .carrega-gran { margin-top: var(--e5); }
 .carrega-gran .n { font-size: 60px; font-weight: 500; letter-spacing: -.035em; line-height: 1; margin-top: var(--e2); }
