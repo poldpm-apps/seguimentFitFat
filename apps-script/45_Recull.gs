@@ -71,6 +71,8 @@ var Recull = (function () {
     if (A_PEU.indexOf(a.type) !== -1) return 'trail';
     if (DE_FORCA.indexOf(a.type) !== -1) return 'forca';
     if (a.type === 'VirtualRide') return 'rodet';
+    /* El que ve d'un simulador és rodet, digui el que digui el tipus. En Pol fa servir MyWhoosh. */
+    if (/mywhoosh|zwift|rouvy/i.test([a.source, a.device_name, a.name].join(' '))) return 'rodet';
     if (EN_BICI.indexOf(a.type) === -1) return 'altre';
     return a.trainer === true || /\b(rodet|rodillo|indoor|interior)\b/i.test(String(a.name || '')) ? 'rodet' : 'gravel';
   }

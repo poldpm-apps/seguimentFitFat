@@ -2253,6 +2253,7 @@ console.log("\nEl recull: les sortides, la força i els passos, sense apuntar re
       { id: 'b', data: '', mena: 'trail', titol: '(esborrada) x', km: 5, origen: 'intervals:i9' },
       { id: 'v1', data: '2026-10-04', mena: 'altre', titol: 'Bici vella', km: '', desnivell: '', minuts: 90, font: 'auto', notes: '30 km i 250 m de desnivell', origen: 'intervals:v1' },
       { id: 'v2', data: '2026-10-05', mena: 'altre', titol: 'Rodillo', km: '', desnivell: '', minuts: 40, font: 'auto', notes: '20 km', origen: 'intervals:v2' },
+      { id: 'v4', data: '2026-10-07', mena: 'altre', titol: 'Volta', km: '', desnivell: '', minuts: 50, font: 'auto', notes: '25 km', origen: 'intervals:v4' },
       { id: 'v3', data: '2026-10-06', mena: 'altre', titol: 'Natació', km: '', desnivell: '', minuts: 30, font: 'auto', notes: '1 km', origen: 'intervals:v3' }
     ],
     EntrenamentsPassos: [{ id: 'p', dilluns: '2026-12-07', total: 70000, mitjana: 10000, font: 'ma' }]
@@ -2298,13 +2299,14 @@ console.log("\nEl recull: les sortides, la força i els passos, sense apuntar re
       if (/oldest=2026-10-04/.test(url)) cos = [
         { id: 'v1', type: 'Ride', name: 'Bici', start_date_local: '2026-10-04T09:00:00', distance: 30000, total_elevation_gain: 250, moving_time: 5400 },
         { id: 'v2', type: 'Ride', trainer: true, name: 'Bici', start_date_local: '2026-10-05T09:00:00', distance: 20000, moving_time: 2400 },
+        { id: 'v4', type: 'Ride', source: 'MYWHOOSH', name: 'Volta', start_date_local: '2026-10-07T09:00:00', distance: 25000, moving_time: 3000 },
         { id: 'v3', type: 'Swim', name: 'Natació', start_date_local: '2026-10-06T09:00:00', distance: 1000, moving_time: 1800 }];
     }
     return { getResponseCode: () => codi, getContentText: () => JSON.stringify(cos) };
   } };
   const r = ctx.Recull.fes();
   const E = fulls.Entrenaments, per = (o) => E.find((x) => x.origen === o);
-  cal('entren la sortida, la força i la bicicleta, i prou', r.noves === 3 && E.length === 8, JSON.stringify(r));
+  cal('entren la sortida, la força i la bicicleta, i prou', r.noves === 3 && E.length === 9, JSON.stringify(r));
   cal("la que ja havies apuntat s'aprofita i només se n'omplen els buits",
       E[0].origen === 'intervals:i1' && E[0].titol === 'Tagamanent' && E[0].km === 10 && E[0].minuts === 90 && E[0].pulsacions === 148);
   cal("la que vas esborrar no torna", E.filter((x) => x.origen === 'intervals:i9').length === 1 && E[1].data === '');
@@ -2317,6 +2319,7 @@ console.log("\nEl recull: les sortides, la força i els passos, sense apuntar re
       vella('v1').mena === 'gravel' && vella('v1').km === 30 && vella('v1').desnivell === 250 && vella('v1').notes === '' && vella('v1').titol === 'Bici vella', JSON.stringify(vella('v1')));
   cal('la feta sobre el rodet és rodet, i els seus quilòmetres es queden a les notes',
       vella('v2').mena === 'rodet' && vella('v2').km === '' && vella('v2').notes === '20 km', JSON.stringify(vella('v2')));
+  cal('el que ve de MyWhoosh és rodet encara que digui que és una volta', vella('v4').mena === 'rodet', JSON.stringify(vella('v4')));
   cal("el que no és bici no es toca, i això no es torna a fer", vella('v3').mena === 'altre' && 'RECULL_BICI_AMB_NOM' in props);
   const P = fulls.EntrenamentsPassos;
   cal("els passos: avui no compta, i els que has posat tu no es toquen",
