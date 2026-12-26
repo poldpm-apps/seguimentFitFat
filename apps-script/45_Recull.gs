@@ -133,6 +133,12 @@ var Recull = (function () {
   }
 
   // -------------------------------------------------------------------- Gravl
+  /** Una hora universal, en minuts del rellotge d'aquí, com `inici_`. */
+  function minutDAqui_(quan) {
+    var t = Date.parse(Utilities.formatDate(new Date(quan), Config.zonaHoraria(), "yyyy-MM-dd'T'HH:mm:ss") + 'Z');
+    return isFinite(t) ? t / 60000 : null;
+  }
+
   function forca_(clau, desde, fins) {
     var tot = [], pagina = 1, r;
     do {
@@ -152,6 +158,7 @@ var Recull = (function () {
     }).map(function (w) {
       return {
         origen: 'gravl:' + w.id,
+        hora: minutDAqui_(w.startDate),   // només per comparar: no va al full
         data: Utils.aText(new Date(w.startDate)),
         mena: 'forca',
         titol: Utils.talla(String(w.name || 'Força').trim(), 80),
@@ -240,7 +247,7 @@ var Recull = (function () {
       var seva = files.filter(function (f) { return !preses[f.id] && laMateixa_(f, s); })[0];
       if (!seva) {
         var nova = {};
-        for (var k in s) if (k !== 'inici') nova[k] = s[k];
+        for (var k in s) if (k !== 'inici' && k !== 'hora') nova[k] = s[k];
         vistes[s.origen] = function (o) { nova.origen += '|' + o; };
         r.noves.push(nova);
         return;
@@ -298,7 +305,7 @@ var Recull = (function () {
       prova('Intervals.icu', function () {
         var i = sortides_(ci, desde, fins);
         r.sessions = r.sessions.concat(i.sessions);
-        r.buides = nomesDeStrava_(i.buides, i.sessions);
+        r.buides = nomesDeStrava_(i.buides, r.sessions);
         /* Des d'un dilluns: mitja setmana de passos no és la setmana. */
         r.passos = passosPerDia_(ci, Utils.dillunsDe(desde), fins);
       });
@@ -306,11 +313,16 @@ var Recull = (function () {
     return r;
   }
 
-  /** Les de Strava que no han arribat també per un altre camí. */
+  /**
+   * Les de Strava que no han arribat també per un altre camí. La força de Gravl
+   * també hi va a parar, i allà l'hora no és ben bé la mateixa: mitja hora de marge.
+   */
   function nomesDeStrava_(buides, sessions) {
     return buides.filter(function (b) {
       return !sessions.some(function (s) {
-        return esHora_(b) && esHora_(s) && Math.abs(b.inici - s.inici) <= 5;
+        if (!esHora_(b)) return false;
+        if (esHora_(s)) return Math.abs(b.inici - s.inici) <= 5;
+        return s.hora !== null && s.hora !== undefined && Math.abs(b.inici - s.hora) <= 30;
       });
     });
   }
@@ -346,7 +358,9 @@ var Recull = (function () {
     if (r.noves || r.omplertes || r.passos) Log.info('recull', 'Entrenaments recollits', r);
     vigila_(b);
     /* Només el repàs de cada hora: l'import d'un any en trobaria de velles. */
-    if (!dies && !b.errors['Intervals.icu']) vigilaStrava_(b.buides);
+    /* I amb totes dues fonts bé: si Gravl no respon, no se sap si la de Strava
+       és una sessió de força que ja té. */
+    if (!dies && !Object.keys(b.errors).length) vigilaStrava_(b.buides);
     return r;
   }
 

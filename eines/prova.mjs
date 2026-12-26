@@ -2272,7 +2272,10 @@ console.log("\nEl recull: les sortides, la força i els passos, sense apuntar re
   ctx.PropertiesService = { getScriptProperties: () => ({
     getProperty: (k) => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; }, deleteProperty: (k) => { delete props[k]; } }) };
   ctx.Utilities.base64Encode = (x) => Buffer.from(x).toString('base64');
-  ctx.Utilities.formatDate = (d) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(d);
+  ctx.Utilities.formatDate = (d, _tz, forma) => {
+    const t = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'medium' }).format(d).replace(' ', 'T');
+    return /HH/.test(forma) ? t : t.slice(0, 10);
+  };
   let gravlCodi = 200, extra = [];
   ctx.UrlFetchApp = { fetch: (url, o) => {
     crides.push([url, o.headers.Authorization]);
@@ -2335,10 +2338,12 @@ console.log("\nEl recull: les sortides, la força i els passos, sense apuntar re
   /* La mateixa bici per dos camins, i una que només ve de Strava. */
   const bici = (id, name, mes) => ({ id, type: 'Ride', name, start_date_local: '2026-12-22T15:0' + (mes || 0) + ':00', distance: 50000, moving_time: 8160 });
   extra = [bici('i20', 'Afternoon'), bici('i21', 'Sant Pau', 1), { ...bici('i22', 'Una altra'), start_date_local: '2026-12-22T19:00:00' },
-           { id: '901', source: 'STRAVA', start_date_local: '2026-12-22T15:00:00' }, { id: '902', source: 'STRAVA', start_date_local: '2026-12-21T08:00:00' }];
+           { id: '901', source: 'STRAVA', start_date_local: '2026-12-22T15:00:00' }, { id: '902', source: 'STRAVA', start_date_local: '2026-12-21T08:00:00' },
+           /* La força de Gravl (00:30 d'aquí), que també ha anat a parar a Strava. */
+           { id: '903', source: 'STRAVA', start_date_local: '2026-12-18T00:38:00' }];
   const r4 = ctx.Recull.fes();
   cal('dues sessions que comencen alhora en són una', r4.noves === 2 && !!per('intervals:i20|intervals:i21') && !!per('intervals:i22'), JSON.stringify(r4));
-  cal("l'hora d'inici no va al full", !E.some((x) => 'inici' in x));
+  cal("l'hora d'inici no va al full", !E.some((x) => 'inici' in x || 'hora' in x));
   const fila = per('intervals:i20|intervals:i21');
   fila.data = '';
   extra = extra.slice(1);
@@ -2352,6 +2357,7 @@ console.log("\nEl recull: les sortides, la força i els passos, sense apuntar re
   ara += 3 * 3600e3; ctx.Recull.fes(); ctx.Recull.fes();
   cal("al cap de tres hores s'avisa un sol cop, i només de la que no ha entrat per enlloc",
       enviats.length === 1 && /^Del 21\/12\. /.test(enviats[0]), JSON.stringify(enviats));
+  cal('la força de Gravl que també passa per Strava no fa saltar cap avís', !enviats.some((x) => /18\/12/.test(x)) && !/2026-12-18 · ve de Strava/.test(ctx.provaRecull()));
   cal('i la prova del recull també ho diu', /2026-12-21 · ve de Strava/.test(ctx.provaRecull()));
 
   delete props.INTERVALS_CLAU; delete props.GRAVL_CLAU;
