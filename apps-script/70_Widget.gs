@@ -57,6 +57,8 @@ function dadesWidget_() {
     passos: passos && passos.mitjana ? Math.round(passos.mitjana) : null,
     setmanes: p.corba.map(function (s) { return s.kmEsforc; }),
     setmanesMin: p.corba.map(function (s) { return s.minuts; }),
+    setmanesPeu: p.corba.map(function (s) { return s.kmPeu; }),
+    setmanesBici: p.corba.map(function (s) { return s.kmBici; }),
     control: Utils.sumaDies(p.dilluns, e.dia - 1 + (e.fetAquestaSetmana ? 7 : 0)),
     controlPendent: e.pendent
   };

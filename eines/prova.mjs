@@ -2403,7 +2403,8 @@ console.log("\nEl widget: un enllaç que només llegeix el resum");
   cal('hi ha la setmana, el desnivell i els passos',
       r.dilluns === '2026-12-21' && r.kmE === 16 && r.sessions === 1 && r.desnivell === 600 && r.passos === 9000, JSON.stringify(r));
   cal("dotze setmanes, i l'última és l'actual", r.setmanes.length === 12 && r.setmanes[11] === 16 && r.setmanes[10] === 8);
-  cal('i les dades sense passar a esforç', r.kmPeu === 10 && r.kmBici === 0 && r.minuts === 0 && r.setmanesMin.length === 12);
+  cal('i les dades sense passar a esforç', r.kmPeu === 10 && r.kmBici === 0 && r.minuts === 0 && r.setmanesMin.length === 12 &&
+      r.setmanesPeu[11] === 10 && r.setmanesPeu[10] === 8 && r.setmanesBici.length === 12);
   cal('el control és diumenge; si ja està fet, el de la setmana que ve',
       r.control === '2026-12-27' && (fet = true, JSON.parse(demana(clau)).control === '2027-01-03'));
   cal('ni títols, ni pes, ni mides', !/secret|pes\b|cintura/i.test(JSON.stringify(r)));
