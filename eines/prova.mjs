@@ -984,8 +984,8 @@ console.log('\nSeguiment: la còpia del navegador i la del servidor diuen el mat
   /* Els casos que importen: cadascun dispara una regla diferent, i n'hi ha un
      per cada error que el motor de referència tenia. */
   const L = servidor.LLINDAR;
-  const c = (data, pes, cintura, valida, forca, trail, gros, energia) =>
-    ({ data, pes, cintura, cinturaValida: valida, forca, trail, trailGros: gros,
+  const c = (data, pes, cintura, valida, forca, trail, gravel, energia) =>
+    ({ data, pes, cintura, cinturaValida: valida, forca, trail, gravel, rodet: 0,
        energia: energia || '', son: '', gana: '', dieta: '' });
 
   const CASOS = [
@@ -995,7 +995,7 @@ console.log('\nSeguiment: la còpia del navegador i la del servidor diuen el mat
     ['senyal bo', [c('2026-01-02', 70, 85, true, 2, 3, 0), c('2026-01-09', 70.2, 84.5, true, 2, 3, 0)]],
     ['cintura incoherent', [c('2026-01-02', 70, 85, true, 2, 3, 0), c('2026-01-09', 70.1, 82, true, 2, 3, 0)]],
     ['poca força', [c('2026-01-02', 70, 85, true, 2, 3, 0), c('2026-01-09', 69.5, 84.5, true, 0, 3, 0)]],
-    ['trail gros', [c('2026-01-02', 70, 85, true, 2, 3, 0), c('2026-01-09', 69.5, 84.5, true, 2, 4, 2)]],
+    ['molt de trail i de gravel', [c('2026-01-02', 70, 85, true, 2, 3, 0), c('2026-01-09', 69.5, 84.5, true, 2, 4, 2)]],
     ['energia baixa dues vegades', [c('2026-01-02', 70, 85, true, 2, 3, 0, 'baixa'),
                                     c('2026-01-09', 69.5, 84.5, true, 2, 3, 0, 'baixa')]],
     ['tornada al cap de mesos', [c('2026-01-02', 70, 85, true, 2, 3, 0, 'baixa'), c('2026-04-20', 75, 88, true, 2, 3, 0, 'baixa')]],
@@ -1137,9 +1137,9 @@ console.log('\nSeguiment: la còpia del navegador i la del servidor diuen el mat
       regles(dolenta, 1).indexOf('cintura_incoherent') === -1,
       JSON.stringify(regles(dolenta, 1)));
 
-  const gros = [c('2026-01-02', 70, 85, true, 2, 3, 0), c('2026-01-09', 69.5, 84.5, true, 2, 4, 2)];
-  cal('els dies de trail gros avisen (la regla que no s\'havia implementat mai)',
-      regles(gros, 1).indexOf('trail_gros') !== -1, JSON.stringify(regles(gros, 1)));
+  const moltes = [c('2026-01-02', 70, 85, true, 2, 3, 0), c('2026-01-09', 69.5, 84.5, true, 1, 4, 2)];
+  cal('entrenar molt, o fer una sola sessió de força, no és cap avís: no hi ha pla per complir',
+      regles(moltes, 1).join() === 'ritme_bo', JSON.stringify(regles(moltes, 1)));
 }
 
 // ------------------------------------------------- les fotos serveixen per a algú
@@ -1261,8 +1261,8 @@ console.log('\nSeguiment: les fotos es comparen, no s\'ensenyen');
   cal('al comentari hi va el tram sencer, no dos controls',
       /2026-06-05/.test(quediu) && /2026-06-12/.test(quediu) && /2026-06-19/.test(quediu),
       quediu.slice(0, 120));
-  cal('i el que demana la fase, que és el que fa que un número vulgui dir alguna cosa',
-      /3 sessions de força/.test(quediu) && /4 sortides de trail/.test(quediu), quediu);
+  cal("i l'objectiu, però cap nombre de sessions per complir",
+      /objectiu ara: Base — més magre/.test(quediu) && !/3 sessions de força|4 sortides de trail/.test(quediu), quediu);
   cal('i el resum del pla', /Dèficit moderat/.test(quediu));
   cal('i se li diu quin és l\'últim de la llista',
       /2026-06-19.*← aquest/.test(quediu), quediu);
@@ -1287,8 +1287,8 @@ console.log('\nSeguiment: les fotos es comparen, no s\'ensenyen');
       sessions: () => [{ data: '2026-06-19', mena: 'trail', kmEsforc: 25 }],
       setmana: (dl) => (dl === '2026-06-15'
         ? { sessions: 3, trail: 3, forca: 0, km: 30, desnivell: 1600,
-            kmEsforc: 46, llargues: 2 }
-        : { sessions: 0, trail: 0, forca: 0, km: 0, desnivell: 0, kmEsforc: 0, llargues: 0 })
+            kmEsforc: 46, esports: [{ mena: 'trail', nom: 'trail', sessions: 3, km: 30, desnivell: 1600, minuts: 240 }] }
+        : { sessions: 0, trail: 0, forca: 0, km: 0, desnivell: 0, kmEsforc: 0 })
     }
   });
   vm.createContext(ctxE);
@@ -1304,10 +1304,14 @@ console.log('\nSeguiment: les fotos es comparen, no s\'ensenyen');
   ctxE.Seguiment.comenta('2026-06-19');
   const textC = String(ditAmbCarrega.missatges[0].parts[0].text);
   cal('i al comentari hi va la càrrega de la setmana, no el nombre de sortides',
-      /entrenat: 46 km-esforç/.test(textC) && /1600 m D\+/.test(textC),
+      /entrenat: 46 km-esforç/.test(textC) && /\(trail: 3 sessions, 30 km, 1600 m D\+, 4 hores\)/.test(textC),
       textC.slice(0, 400));
   cal('i se li diu que a ell no li parli de km-esforç',
       /no li parlis de km-esforç/.test(String(ditAmbCarrega.sistema)));
+
+  /* «NO HI HA CAP PLA: ÉS ENTRENAR I ANALITZAR EL QUE S'HAGI FET.» */
+  cal('i que no li posi cap pla ni parli de sortides llargues',
+      /NO SEGUEIX CAP PLA/.test(String(ditAmbCarrega.sistema)) && !/llarg/.test(textC));
 
   /* TORNAR-HI DESPRÉS DE MESOS. L'últim control era del setembre i la IA —i la
      pantalla— el llegien com si fos de la setmana passada; i l'objectiu era una
@@ -1343,16 +1347,22 @@ console.log('\nSeguiment: les fotos es comparen, no s\'ensenyen');
   T.comenta('2026-12-27');
   let tT = ditTornada.missatges[0].parts[0].text;
   cal('la IA sap quants dies han passat i què ha fet mentrestant',
-      /107 dies sense cap control; en aquest temps: 2 sessions \(1 de força, 1 de trail, 0 de bici\), 2,5 hores/.test(tT), tT);
+      /107 dies sense cap control; en aquest temps: 2 sessions \(1 de trail, 0 de gravel, 0 de rodet, 1 de força\), 2,5 hores/.test(tT), tT);
   cal('i ja no sent parlar de la cursa que va passar', !/CursaVella/.test(tT + T.contextIA()) && /menys greix i més múscul/.test(tT), tT);
+  cal('un control que no separava la bici la treu dels entrenaments, i si no en sap res ho deixa buit', (() => {
+    const E = ctxT.Entrenaments.sessions;
+    ctxT.Entrenaments.sessions = () => [{ data: '2026-12-26', mena: 'rodet' }, { data: '2026-12-20', mena: 'gravel' }, { data: '2026-12-27', mena: 'rodet' }];
+    const x = T.pantalla().historic; ctxT.Entrenaments.sessions = E;
+    return x[2].gravel === 1 && x[2].rodet === 1 && x[1].gravel === null;
+  })());
   T.comenta('2026-09-11');
   cal("però el control d'aleshores es llegeix amb l'objectiu d'aleshores", /CursaVella/.test(ditTornada.missatges[0].parts[0].text));
 
   avuiT = '2026-12-29';
-  T.desaObjectiu({ objectiu: ' guanyar   múscul ', forca: '3', trail: '', bici: '2' });
+  T.desaObjectiu({ objectiu: ' guanyar   múscul ' });
   T.comenta('2026-12-27'); tT = ditTornada.missatges[0].parts[0].text;
   cal("l'objectiu nou val per a l'últim control i no esborra el vell",
-      /El seu objectiu ara: guanyar múscul\n/.test(tT) && /3 sessions de força, 2 sessions de bici/.test(tT) &&
+      /El seu objectiu ara: guanyar múscul\n/.test(tT) && !/cada setmana/.test(tT) &&
       plaVell['fase.2.desde'] === '2026-12-27' && plaVell['fase.1.objectiu'] === 'acabar la CursaVella', tT);
   T.desaObjectiu({ objectiu: 'una altra cosa' });
   cal('corregir-lo de seguida no fa una fase més', T.pantalla().fase.objectiu === 'una altra cosa' && !('fase.3.desde' in plaVell));
@@ -1456,7 +1466,6 @@ console.log('\nEntrenaments: dues sortides no són dues sortides');
   cal('els quilòmetres a peu i en bici no es barregen, i els del rodet no hi són',
       barreja.kmPeu === 10 && barreja.kmBici === 48, barreja.kmPeu + ' ' + barreja.kmBici);
   cal('el temps de peses és només el de força', barreja.minutsForca === 50, barreja.minutsForca);
-  cal('una sortida llarga en bici també és de les que buiden', barreja.llargues === 2);
 
   /* LA SETMANA, QUE ÉS ON ES VEIA EL FORAT. Quatre sortides planes contra tres
      amb desnivell: amb el número de sortides la primera setmana guanya. */
@@ -1476,11 +1485,10 @@ console.log('\nEntrenaments: dues sortides no són dues sortides');
       planes.kmEsforc * 2 < dures.kmEsforc,
       planes.kmEsforc + ' vs ' + dures.kmEsforc);
   cal('i la més dura de la setmana és la de catorze quilòmetres i mil cent',
-      dures.mesLlarga.titol === 'C' && dures.mesLlarga.kmEsforc === 25,
-      JSON.stringify(dures.mesLlarga.kmEsforc));
-  cal('les que buiden es marquen: dues de les tres',
-      dures.llargues === 2, String(dures.llargues));
-  cal('i cap de les planes no ho és', planes.llargues === 0);
+      dures.mesDura.titol === 'C' && dures.mesDura.kmEsforc === 25,
+      JSON.stringify(dures.mesDura.kmEsforc));
+  cal('però cap sessió no es classifica en llarga o curta',
+      !('llargues' in dures) && dures.llista.every((x) => !('llarga' in x)));
 
   // -------------------------------------------------------------- la captura
   /* LA PROPIETAT QUE NO ES POT PERDRE MAI: llegir una captura no escriu res.
@@ -1647,8 +1655,7 @@ console.log('\nSeguiment: la pantalla diu el que ha de dir');
   const e = fs.readFileSync('apps-script/ui_estil.html', 'utf8');
 
   cal('«De grosses» ja no és l\'etiqueta de res', !/De grosses/.test(v));
-  cal('i el camp diu què és una sortida llarga al costat del camp',
-      /Llargues<\/label>/.test(v) && /que et deixen buit/.test(v));
+  cal('ni es demana ni es diu si una sortida és llarga', !/[Ll]largues|sortida llarga/.test(v));
 
   cal('les fotos comencen amagades', /var fotosObertes = false;/.test(v) &&
       /id="seg-tires"' \+ \(fotosObertes \? '' : ' hidden'\)/.test(v));
@@ -1675,10 +1682,10 @@ console.log('\nSeguiment: la pantalla diu el que ha de dir');
       /xifra\('Cintura'/.test(v) && /xifra\('Força'/.test(v));
   cal('i ja no penja com a lletra petita de la força',
       !/cur\.trail \+ ' trail'/.test(v));
-  cal('la bici també hi té la seva', /xifra\('Bici'/.test(v));
-  cal('i les cinc no s\'escanyen al mòbil: dues a dalt i tres a sota',
-      /\.seg-xifres \{ display: grid; grid-template-columns: repeat\(6, 1fr\)/.test(e) &&
-      /\.xifra:nth-child\(-n\+2\) \{ grid-column: span 3/.test(e));
+  cal('gravel i rodet també hi tenen la seva', /xifra\('Gravel'/.test(v) && /xifra\('Rodet'/.test(v));
+  cal('i les sis no s\'escanyen al mòbil: dues a dalt i quatre a sota',
+      /\.seg-xifres \{ display: grid; grid-template-columns: repeat\(12, 1fr\)/.test(e) &&
+      /\.xifra:nth-child\(-n\+2\) \{ grid-column: span 6/.test(e));
 }
 
 
@@ -2136,7 +2143,7 @@ console.log('\nEl cos de punta a punta: el control, la sessió i la càrrega');
   };
 
   const desat = ctx.Seguiment.desaControl({ data: '2026-09-27', pes: '78.4', cintura: '88',
-    forca: 2, trail: 3, trailGros: 1, energia: 'bona', son: 'bo', gana: 'normal', dieta: 'bé' });
+    forca: 2, trail: 3, gravel: 1, rodet: 2, energia: 'bona', son: 'bo', gana: 'normal', dieta: 'bé' });
   cal('el control es desa', desat.desat === true && !!desat.id, JSON.stringify(desat));
   const h = ctx.Seguiment.pantalla().historic;
   const elDia = h.find((c) => c.data === '2026-09-27');
@@ -2160,7 +2167,9 @@ console.log('\nEl cos de punta a punta: el control, la sessió i la càrrega');
   cal('amb els km-esforç, les sessions i el desnivell dels entrenaments',
       !!c && c.kmEsforc === 21 && c.sessions === 2 && c.desnivell === 900, JSON.stringify(c));
 
+  cal('gravel i rodet es desen per separat', elDia.gravel === 1 && elDia.rodet === 2 && elDia.bici === 3, JSON.stringify(elDia));
   const altra = ctx.Seguiment.desaControl({ data: '2026-09-27', pes: '78.1' });
+  cal('i no dir-los no els esborra', ctx.Seguiment.pantalla().historic.find((x) => x.data === '2026-09-27').gravel === 1);
   cal('tornar a desar el mateix dia corregeix, no en fa un bessó',
       altra.id === desat.id && ctx.Seguiment.pantalla().historic.filter((x) => x.data === '2026-09-27').length === 1);
 
@@ -2318,7 +2327,7 @@ console.log("\nEl recull: les sortides, la força i els passos, sense apuntar re
   ctx.Log = { info() {}, avis() {}, error() {} };
   ctx.Date = class extends Date { constructor(...a) { if (a.length) super(...a); else super(ara); } static now() { return ara; } };
   ctx.Dades = {
-    invalida() {}, capcalera: () => ['origen', 'bici'],
+    invalida() {}, capcalera: () => ['origen', 'bici', 'rodet'],
     llegeix: (f) => fulls[f].map((x) => ({ ...x })),
     actualitza: (f, id, c) => Object.assign(fulls[f].find((x) => x.id === id), c),
     insereixMoltes: (f, l) => l.forEach((x) => fulls[f].push({ id: 'n' + (++n), ...x })),

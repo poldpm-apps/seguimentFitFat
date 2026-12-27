@@ -198,8 +198,7 @@ App.registraVista('entrenaments', {
           '<div class="dades">' +
             cel('Sessions', s.sessions, '', '') +
             cel('Quilòmetres', coma(s.km, 1), 'km', '') +
-            cel('Desnivell', mil(s.desnivell), 'm', s.llargues
-                ? s.llargues + (s.llargues === 1 ? ' de llarga' : ' de llargues') : '') +
+            cel('Desnivell', mil(s.desnivell), 'm', '') +
             cel('Temps', hores(s.minuts) || '—', '', '') +
           '</div>';
     }
@@ -396,8 +395,8 @@ App.registraVista('entrenaments', {
           (ordre.length === 1 ? ' sessió' : ' sessions') + '</span></div>' +
         '<ul class="sessions">' + ordre.map(function (x) {
           var menaNom = nomMena(x.mena);
-          return '<li><button class="sessio" data-obre="' + esc(x.id) + '"' + (esforc && x.llarga ? ' data-llarga="1"' : '') + ' aria-haspopup="dialog">' +
-            '<span class="gravat">' + esc(curta(x.data) + ' · ' + menaNom + (esforc && x.llarga ? ' · llarga' : '')) + '</span>' +
+          return '<li><button class="sessio" data-obre="' + esc(x.id) + '" aria-haspopup="dialog">' +
+            '<span class="gravat">' + esc(curta(x.data) + ' · ' + menaNom) + '</span>' +
             '<span class="t">' + esc(x.titol || senseTitol(x.mena)) + '</span>' +
             (!esforc ? '<span class="m">' + esc(detall(x.mena, [x], x.mena !== 'rodet' && x.km > 0).join(' · ')) + '</span>' +
               '<span class="ke">' + gros(x.mena, [x]) + '</span>' :

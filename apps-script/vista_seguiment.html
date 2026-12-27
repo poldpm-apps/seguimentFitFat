@@ -112,7 +112,8 @@ var MESURES_SEG = {
   cintura: { nom: 'Cintura', unitat: 'cm', dec: 1, camp: 'cintura' },
   forca:   { nom: 'Força',   unitat: '',   dec: 0, camp: 'forca' },
   trail:   { nom: 'Trail',   unitat: '',   dec: 0, camp: 'trail' },
-  bici:    { nom: 'Bici',    unitat: '',   dec: 0, camp: 'bici' }
+  gravel:  { nom: 'Gravel',  unitat: '',   dec: 0, camp: 'gravel' },
+  rodet:   { nom: 'Rodet',   unitat: '',   dec: 0, camp: 'rodet' }
 };
 
 App.registraVisor('seguiment.mesura', {
@@ -218,15 +219,7 @@ App.registraVista('seguiment', {
 
         if (cur.forca !== null && cur.forca < L.forcaMinima) {
           a.push({ id: 'poca_forca', nivell: 'info',
-            text: (cur.forca === 0 ? 'Cap sessió de força' : 'Només ' + cur.forca + ' sessió de força') +
-                  '. Sense estímul, part del que perdis serà múscul, i menys múscul és pitjor ' +
-                  'per a la forma. El mínim són dues sessions curtes.' });
-        }
-        if (cur.trailGros > 0) {
-          a.push({ id: 'trail_gros', nivell: 'info',
-            text: cur.trailGros + (cur.trailGros === 1 ? ' sortida llarga' : ' sortides llargues') +
-                  ' aquesta setmana. Aquests dies toca menjar més: sense l\'extra, el dèficit ' +
-                  'se\'t dispara i el següent pesatge et sortirà massa avall.' });
+            text: 'Cap sessió de força. Sense aquest estímul, part del pes que perdis serà múscul.' });
         }
         if (cur.energia === 'baixa' && prev && prev.energia === 'baixa' &&
             dies(prev.data, cur.data) <= L.diesTolerats[1]) {
@@ -294,7 +287,7 @@ App.registraVista('seguiment', {
           a.push({ id: 'massa_rapid', nivell: 'avis',
             text: '−' + coma(perSetmana, 2) + ' kg per setmana: massa. La franja bona és ' +
                   '0,4-0,7. A aquest ritme part del que se\'n va és múscul. Menja més els ' +
-                  'dies de sortida llarga.' });
+                  'dies que entrenes.' });
         } else if (perSetmana !== null &&
                    perSetmana >= L.perdSana[0] && perSetmana <= L.perdSana[1]) {
           a.push({ id: 'ritme_bo', nivell: 'be',
@@ -402,25 +395,19 @@ App.registraVista('seguiment', {
             pols(h, i) +
           '</section>' +
 
-          /* CINC XIFRES, TOTES DEL MATEIX PES.
-             El trail hi era com a lletra petita a sota de la força, i no és
-             una nota al peu: és la meitat del que fa aquesta setmana i el
-             que decideix què ha de menjar. Ara té la seva columna, com el
-             pes i la cintura.
-             A sota de cadascuna hi va el que la fa llegible: el canvi
-             respecte de l'últim control on n'hi ha, i l'objectiu de la fase
-             on el canvi no vol dir res —tres sortides no són «+1», són tres
-             de les que tocaven. */
+          /* EL COS A DALT I ELS QUATRE ESPORTS A SOTA, tots del mateix pes i amb
+             els mateixos noms que a Entrenaments. Són el que ha fet: aquí no hi
+             ha cap «de 3», perquè no segueix cap pla. */
           '<section class="seg-xifres" aria-label="Les xifres del control">' +
             xifra('Pes', coma(cur.pes, 1), 'kg',
                   deltaPes === null ? '' : ambSigne(deltaPes, 1) + ' kg' + enTemps(dies(prev.data, cur.data))) +
             xifra('Cintura', cur.cintura === null ? '—' : coma(cur.cintura, 1), 'cm',
                   deltaCintura === null ? (cur.cintura !== null && !cur.cinturaValida ? 'no és de fiar' : '')
                                         : ambSigne(deltaCintura, 1) + ' cm' + enTemps(refC.dies)) +
-            xifra('Força', cur.forca === null ? '—' : cur.forca, objectiu('forca'), 'sessions') +
-            xifra('Trail', cur.trail === null ? '—' : cur.trail, objectiu('trail'),
-                  'sortides') +
-            xifra('Bici', biciDe(cur), objectiu('bici'), 'sessions') +
+            xifra('Trail', quantes(cur.trail), '', cur.trail === 1 ? 'sortida' : 'sortides') +
+            xifra('Gravel', quantes(cur.gravel), '', cur.gravel === 1 ? 'sortida' : 'sortides') +
+            xifra('Rodet', quantes(cur.rodet), '', cur.rodet === 1 ? 'sessió' : 'sessions') +
+            xifra('Força', quantes(cur.forca), '', cur.forca === 1 ? 'sessió' : 'sessions') +
           '</section>' +
           laCarrega(cur) +
 
@@ -485,20 +472,8 @@ App.registraVista('seguiment', {
         '<span class="xifra-sota">' + esc(sota || '') + '</span></div>';
     }
 
-    /* ELS CONTROLS D'ABANS NO COMPTAVEN LA BICI. El camp hi és buit: es mira
-       què diuen els entrenaments d'aquella setmana abans de posar un guionet. */
-    function biciDe(c) {
-      if (c.bici !== null && c.bici !== undefined) return c.bici;
-      var s = (d.carregues || {})[dillunsDe(c.data)];
-      return s && s.bici !== undefined ? s.bici : '—';
-    }
-
-    /* El que demana la fase, quan n'hi ha. Ve del full del pla: aquí no hi ha
-       cap xifra seva escrita. */
-    function objectiu(quin) {
-      var f = d && d.fase;
-      return f && f[quin] ? 'de ' + f[quin] : '';
-    }
+    /* Buit vol dir que no se sap, i no és un zero. */
+    function quantes(n) { return n === null || n === undefined ? '—' : n; }
 
     function grafica(nom, unitat, punts, cur) {
       var ultim = punts.length ? punts[punts.length - 1].v : null;
@@ -531,7 +506,6 @@ App.registraVista('seguiment', {
         if (c.kmPeu) t.push(coma(c.kmPeu, 1) + ' km a peu');
         if (c.kmBici) t.push(coma(c.kmBici, 1) + ' km en bici');
       }
-      if (cur.trailGros) t.push(cur.trailGros + (cur.trailGros === 1 ? ' llarga' : ' llargues'));
       return '<button class="carrega" data-entrena="1">' +
         '<span class="gravat">' + (esforc ? 'Càrrega de la setmana' : 'Entrenat aquella setmana') + '</span>' +
         '<span class="carrega-linia"><span class="carrega-km">' +
@@ -625,8 +599,7 @@ App.registraVista('seguiment', {
           esc('Els últims ' + N + ' controls apilats com a carenes, cada una amb l\'entrenament dia a dia de la seva setmana: ' + resum) + '">' +
           cos + '</svg>' +
         /* EL NÚMERO DE LA CARENA GRUIXUDA VA AL PEU, NO A SOBRE. Escrit al
-           dibuix tapava el dissabte i el diumenge de la del davant, que és
-           justament la sortida llarga. */
+           dibuix tapava el dissabte i el diumenge de la del davant. */
         '<div class="pols-peu"><span class="gravat">' +
           (setmanes === null ? 'Llegint els entrenaments…'
             : maxDia ? 'Cada carena, una setmana' + (etiqueta ? ' · <span class="num-cat">' + etiqueta + '</span> la gruixuda' : '')
@@ -886,17 +859,11 @@ App.registraVista('seguiment', {
        ve una altra cosa— i la IA ha de llegir els controls amb el d'ara. */
     function obreObjectiu() {
       var f = d.fase || {};
-      function camp(id, nom, v) {
-        return '<div class="camp"><label for="o-' + id + '">' + nom + '</label><input class="entrada" id="o-' + id +
-          '" type="number" min="0" max="14" inputmode="numeric" value="' + (v || '') + '"></div>';
-      }
       var cos = App.modal('Objectiu',
         '<form class="formulari" novalidate>' +
           '<div class="camp"><label for="o-text">Què vols aconseguir ara?</label>' +
             '<textarea class="entrada" id="o-text" rows="3" maxlength="300">' + esc([f.nom, f.objectiu].filter(Boolean).join(' · ')) + '</textarea>' +
             '<p class="menut">La IA llegirà els controls i les fotos amb aquest objectiu. Els controls d\'abans conserven el que tenies aleshores.</p></div>' +
-          '<div><p class="gravat">Sessions per setmana, si te\'n vols proposar</p><div class="camp-fila" style="margin-top:var(--e3)">' +
-            camp('forca', 'Força', f.forca) + camp('trail', 'Trail', f.trail) + camp('bici', 'Bici', f.bici) + '</div></div>' +
           '<div class="desa-fix"><p class="camp-mal" role="alert" hidden></p>' +
           '<button class="btn btn-primari btn-ple" type="submit">Desa l\'objectiu</button></div></form>');
       cos.querySelector('form').addEventListener('submit', function (ev) {
@@ -906,7 +873,7 @@ App.registraVista('seguiment', {
         mal.hidden = true;
         if (v('text').length < 3) { mal.textContent = 'Escriu quin és el teu objectiu.'; mal.hidden = false; return; }
         bt.disabled = true; bt.dataset.carregant = '1';
-        crida('seguiment', 'desaObjectiu', { objectiu: v('text'), forca: v('forca'), trail: v('trail'), bici: v('bici') }).then(function () {
+        crida('seguiment', 'desaObjectiu', { objectiu: v('text') }).then(function () {
           App.tancaModal(); App.brindis('Objectiu desat');
           carrega(true);
         }).catch(function (err) {
@@ -923,27 +890,24 @@ App.registraVista('seguiment', {
        d'abans, i llavors tota la sèrie deixa de voler dir res. */
     function obreControl(c) {
       var esNou = !c;
-      var v = c || { data: d.estat.avui, cinturaValida: true, forca: 0, trail: 0, bici: 0, trailGros: 0 };
+      var v = c || { data: d.estat.avui, cinturaValida: true, forca: 0, trail: 0, gravel: 0, rodet: 0 };
 
       /* ELS SET DIES D'ABANS DEL CONTROL, comptats dels entrenaments. El dia
          del control no hi entra: es fa en dejú, i la sortida d'aquell matí
          encara no hi és. Ja comptarà al següent, i així no se'n perd cap. */
       function comptaSessions(data) {
-        var r = { forca: 0, trail: 0, bici: 0, trailGros: 0, hiHa: false };
+        var r = { trail: 0, gravel: 0, rodet: 0, forca: 0, hiHa: false };
         (d.recents || []).forEach(function (s) {
           var dies = Math.round((new Date(data + 'T12:00:00') - new Date(s.data + 'T12:00:00')) / 864e5);
           if (!(dies >= 1 && dies <= 7)) return;
           r.hiHa = true;
-          if (s.mena === 'forca') r.forca++;
-          if (s.mena === 'trail') r.trail++;
-          if (s.mena === 'gravel' || s.mena === 'rodet') r.bici++;
-          if (s.llarga) r.trailGros++;
+          if (typeof r[s.mena] === 'number') r[s.mena]++;
         });
         return r;
       }
       if (esNou) {
         var comptat = comptaSessions(v.data);
-        v.forca = comptat.forca; v.trail = comptat.trail; v.bici = comptat.bici; v.trailGros = comptat.trailGros;
+        v.forca = comptat.forca; v.trail = comptat.trail; v.gravel = comptat.gravel; v.rodet = comptat.rodet;
       }
 
       var tria = function (nom, etiqueta, opcions, ara) {
@@ -976,30 +940,16 @@ App.registraVista('seguiment', {
               (v.cinturaValida === false ? ' checked' : '') + '> ' +
               'Aquesta mesura no és de fiar (no la comptis)</label></div>' +
 
-          /* «DE GROSSES» NO VOLIA DIR RES.
-             Són les sortides, a peu o en bici, que et deixen buit, i compten a part
-             perquè aquells dies has de menjar més —és l'única raó per la qual
-             el camp existeix. Ho diu l'etiqueta i ho acaba de dir la línia de
-             sota, al costat del camp i no en cap pantalla d'ajuda. */
           '<div>' +
             '<div class="camp-fila dos">' +
-              '<div class="camp"><label for="s-forca">Força</label>' +
-                '<input class="entrada" id="s-forca" type="number" min="0" max="14" inputmode="numeric" ' +
-                  'value="' + (v.forca === null ? 0 : v.forca) + '"></div>' +
-              '<div class="camp"><label for="s-trail">Trail</label>' +
-                '<input class="entrada" id="s-trail" type="number" min="0" max="14" inputmode="numeric" ' +
-                  'value="' + (v.trail === null ? 0 : v.trail) + '"></div>' +
-              '<div class="camp"><label for="s-bici">Bici</label>' +
-                '<input class="entrada" id="s-bici" type="number" min="0" max="14" inputmode="numeric" ' +
-                  'value="' + (v.bici === null || v.bici === undefined ? '' : v.bici) + '"></div>' +
-              '<div class="camp"><label for="s-gros">Llargues</label>' +
-                '<input class="entrada" id="s-gros" type="number" min="0" max="7" inputmode="numeric" ' +
-                  'value="' + (v.trailGros === null ? 0 : v.trailGros) + '"></div>' +
+              [['trail', 'Trail'], ['gravel', 'Gravel'], ['rodet', 'Rodet'], ['forca', 'Força']].map(function (q) {
+                var n = v[q[0]];
+                return '<div class="camp"><label for="s-' + q[0] + '">' + q[1] + '</label>' +
+                  '<input class="entrada" id="s-' + q[0] + '" type="number" min="0" max="14" inputmode="numeric" ' +
+                    'value="' + (n === null || n === undefined ? '' : n) + '"></div>';
+              }).join('') +
             '</div>' +
-            '<p class="menut" style="margin-top:var(--e2)">' +
-              'Les sessions de la setmana; a la bici hi van juntes gravel i rodet. De les sortides, quantes ' +
-              'eren llargues o dures —les que et deixen buit—: aquells dies has de menjar més.' +
-            '</p>' +
+            '<p class="menut" style="margin-top:var(--e2)">Les sessions de la setmana.</p>' +
             (esNou ? '<p class="menut" id="s-comptat"' + (comptat.hiHa ? '' : ' hidden') + '>' +
               'Ja comptades: són les dels set dies d\'abans del control. Canvia-les si no quadren.</p>' : '') +
           '</div>' +
@@ -1020,8 +970,7 @@ App.registraVista('seguiment', {
       if (esNou) {
         var tocades = false;
         var caselles = { forca: cos.querySelector('#s-forca'), trail: cos.querySelector('#s-trail'),
-                         bici: cos.querySelector('#s-bici'),
-                         trailGros: cos.querySelector('#s-gros') };
+                         gravel: cos.querySelector('#s-gravel'), rodet: cos.querySelector('#s-rodet') };
         Object.keys(caselles).forEach(function (k) {
           caselles[k].addEventListener('input', function () { tocades = true; });
         });
@@ -1079,7 +1028,7 @@ App.registraVista('seguiment', {
            més, i tu no sabies si havies desat alguna cosa o no.
            Les valoracions (energia, son, gana, dieta) no serveixen per saber si
            has posat res: el que compta és una mesura o una nota escrita ara. */
-        var teMesura = ['#s-pes', '#s-cintura', '#s-forca', '#s-trail', '#s-bici', '#s-gros']
+        var teMesura = ['#s-pes', '#s-cintura', '#s-forca', '#s-trail', '#s-gravel', '#s-rodet']
           .some(function (id) { return cos.querySelector(id).value.trim() !== ''; }) ||
           cos.querySelector('#s-notes').value.trim() !== '';
         if (!teMesura) {
@@ -1093,7 +1042,7 @@ App.registraVista('seguiment', {
           pes: buit('#s-pes'),
           cintura: buit('#s-cintura'),
           cinturaValida: !cos.querySelector('#s-cintura-mala').checked,
-          forca: buit('#s-forca'), trail: buit('#s-trail'), bici: buit('#s-bici'), trailGros: buit('#s-gros'),
+          forca: buit('#s-forca'), trail: buit('#s-trail'), gravel: buit('#s-gravel'), rodet: buit('#s-rodet'),
           energia: tries.energia, son: tries.son, gana: tries.gana, dieta: tries.dieta,
           notes: cos.querySelector('#s-notes').value.trim()
         }).then(function (r) {

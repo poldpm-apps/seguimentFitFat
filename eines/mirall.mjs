@@ -61,7 +61,7 @@ const MOCK = `
   function desaControlMirall(p) {
     var h = SEGUIMENT.historic;
     var fila = { id: 'seg_mirall_' + p.data, data: p.data, pes: p.pes, cintura: p.cintura,
-      cinturaValida: p.cinturaValida !== false, forca: p.forca, trail: p.trail, trailGros: p.trailGros,
+      cinturaValida: p.cinturaValida !== false, forca: p.forca, trail: p.trail, gravel: p.gravel, rodet: p.rodet,
       energia: p.energia, son: p.son, gana: p.gana, dieta: p.dieta, notes: p.notes,
       fotos: { frontal: '', perfil: '', esquena: '' } };
     var hi = h.filter(function (c) { return c.data === p.data; })[0];
@@ -81,7 +81,7 @@ const MOCK = `
       if (e.dilluns === dl) {
         var st = e.setmana, ses = { id: p.id || ('ent_m' + Date.now()), data: p.data, mena: p.mena, titol: p.titol,
           km: p.km, desnivell: p.desnivell, minuts: p.minuts, kcal: p.kcal, pulsacions: p.pulsacions,
-          notes: p.notes, font: p.font || 'ma', kmEsforc: ke, llarga: ke !== null && ke >= 12 };
+          notes: p.notes, font: p.font || 'ma', kmEsforc: ke };
         st.llista = st.llista.filter(function (x) { return x.id !== ses.id; }).concat([ses]);
         st.sessions = st.llista.length;
         st.kmEsforc = Math.round(st.llista.reduce(function (t, x) { return t + (x.kmEsforc || 0); }, 0) * 10) / 10;
@@ -147,8 +147,7 @@ const MOCK = `
     if (modul === 'seguiment') {
       if (accio === 'pantalla') return copia(SEGUIMENT);
       if (accio === 'desa') return desaControlMirall(p);
-      if (accio === 'desaObjectiu') { SEGUIMENT.fase = { desde: AVUI, nom: '', objectiu: p.objectiu, forca: Number(p.forca) || null,
-        trail: Number(p.trail) || null, bici: Number(p.bici) || null, app: true }; return { desat: true, fase: SEGUIMENT.fase }; }
+      if (accio === 'desaObjectiu') { SEGUIMENT.fase = { desde: AVUI, nom: '', objectiu: p.objectiu, app: true }; return { desat: true, fase: SEGUIMENT.fase }; }
       if (accio === 'pujaFoto') return { id: 'mirall', angle: p.angle, data: p.data };
       if (accio === 'esborraFoto') { window.__ultimEsborrat = p; return { tret: true, paperera: true }; }
       if (accio === 'comenta') return { comentari: 'Comentari inventat del mirall: aqui no hi ha cap IA.', data: p.data };

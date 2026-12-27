@@ -66,7 +66,11 @@ function MODUL_SEGUIMENT() {
           { nom: 'actualitzat_el',  tipus: 'iso'  },
           /* Gravel i rodet junts. Els controls d'abans del 26-12-2026 no en
              tenen: buit vol dir que no es comptava, no que no n'hi hagués. */
-          { nom: 'bici',            tipus: 'num'  }
+          { nom: 'bici',            tipus: 'num'  },
+          /* Des del 27-12-2026 van per separat, com a Entrenaments. `bici` és la
+             suma i es continua omplint; `trail_gros` ja no l'omple ningú. */
+          { nom: 'gravel',          tipus: 'num'  },
+          { nom: 'rodet',           tipus: 'num'  }
         ]
       },
       {
@@ -225,7 +229,7 @@ function MODUL_SEGUIMENT() {
     }, {
       nom: 'ensenya_la_mesura',
       descripcio: 'ENSENYA la gràfica d\'una mesura del seguiment físic —pes, cintura, ' +
-                  'força, trail o bici— en un plafó a sobre de la conversa. Fes-la servir ' +
+                  'força, trail, gravel o rodet— en un plafó a sobre de la conversa. Fes-la servir ' +
                   'sempre que et demani VEURE o ENSENYAR un gràfic o una evolució: ' +
                   '«ensenya\'m el gràfic del pes», «com va la cintura?», «vull veure ' +
                   'com he anat de pes». Un cop cridada ell ja té el dibuix al davant: ' +
@@ -236,7 +240,7 @@ function MODUL_SEGUIMENT() {
         type: 'object',
         properties: {
           quina: { type: 'string',
-                   description: 'pes, cintura, forca, trail o bici. Si s\'omet, el pes.' }
+                   description: 'pes, cintura, forca, trail, gravel o rodet. Si s\'omet, el pes.' }
         }
       },
       executa: function (args) { return Seguiment.mesuraPerAEnsenyar(args); }
@@ -247,9 +251,9 @@ function MODUL_SEGUIMENT() {
          ho faràs. Dient «peso 78,4 i cintura 86» ja està. */
       nom: 'apunta_el_control',
       descripcio: 'Apunta el control setmanal de seguiment físic: pes, cintura, sessions ' +
-                  'de força, sortides de trail, sessions de bici i com es troba. Fes-la servir quan et digui ' +
+                  'de força, sortides de trail i de gravel, sessions de rodet i com es troba. Fes-la servir quan et digui ' +
                   'qualsevol d\'aquestes coses: «peso 78 i mig», «cintura 86», «aquesta ' +
-                  'setmana he fet tres de força i dues sortides», «una era llarga», ' +
+                  'setmana he fet tres de força i dues de trail», «un dia de rodet», ' +
                   '«vaig baix d\'energia».\n' +
                   'NO CAL QUE HO DIGUI TOT DE COP: el que no diu, no es toca. Si el ' +
                   'control d\'aquell dia ja existeix, s\'hi afegeix el que digui ara i la ' +
@@ -265,10 +269,8 @@ function MODUL_SEGUIMENT() {
           cintura:  { type: 'number', description: 'Centímetres' },
           forca:    { type: 'integer', description: 'Sessions de força de la setmana' },
           trail:    { type: 'integer', description: 'Sortides de trail de la setmana' },
-          bici:     { type: 'integer', description: 'Sessions de bicicleta de la setmana, ' +
-                                                    'gravel i rodet juntes' },
-          trailGros: { type: 'integer', description: 'De les sortides de trail i de bici, quantes eren ' +
-                                                     'llargues o dures (les que deixen buit)' },
+          gravel:   { type: 'integer', description: 'Sortides en bicicleta de la setmana' },
+          rodet:    { type: 'integer', description: 'Sessions de rodet (bicicleta interior) de la setmana' },
           energia:  { type: 'string', description: 'baixa, normal o alta' },
           son:      { type: 'string', description: 'malament, normal o bé' },
           gana:     { type: 'string', description: 'poca, normal o molta' },
@@ -282,7 +284,8 @@ function MODUL_SEGUIMENT() {
         if (a.cintura !== undefined && a.cintura !== null) q.push('cintura ' + a.cintura + ' cm');
         if (a.forca !== undefined && a.forca !== null) q.push(a.forca + ' de força');
         if (a.trail !== undefined && a.trail !== null) q.push(a.trail + ' de trail');
-        if (a.bici !== undefined && a.bici !== null) q.push(a.bici + ' de bici');
+        if (a.gravel !== undefined && a.gravel !== null) q.push(a.gravel + ' de gravel');
+        if (a.rodet !== undefined && a.rodet !== null) q.push(a.rodet + ' de rodet');
         if (a.energia) q.push('energia ' + a.energia);
         if (a.son) q.push('son ' + a.son);
         if (a.gana) q.push('gana ' + a.gana);
@@ -303,14 +306,14 @@ var Seguiment = (function () {
   // ------------------------------------------------------------- els llindars
   /* CENTRALITZATS I EN UN SOL LLOC, com demanava el motor de referència.
      Són genèrics: cap d'aquests números diu res de ningú. Els personals
-     —calories, proteïna, sessions objectiu— viuen al full del pla. */
+     —l'objectiu, el dia del control— viuen al full `SeguimentPla`. */
   var LLINDAR = {
     perdSana: [0.4, 0.7],   // kg/setmana: la franja bona
     perdRapida: 0.8,        // kg/setmana: per sobre, s'hi perd múscul
     saltImpossible: 3.0,    // kg PER SETMANA amunt o avall: error de tecla o de bàscula
     cinturaIncoherent: 2.5, // cm de baixada amb el pes quiet
     pesEstable: 0.3,        // kg: per sota d'això, el pes «no s'ha mogut»
-    forcaMinima: 2,         // sessions/setmana
+    forcaMinima: 1,         // sessions/setmana: només s'avisa si no n'hi ha hagut cap
     diesTolerats: [5, 10],  // un control «setmanal» que caigui fora, es normalitza
     represa: 21             // més dies que aquests sense control: es torna a començar
   };
@@ -349,7 +352,7 @@ var Seguiment = (function () {
      la IA encara en parlava. Des d'aquest dia només valen els objectius posats
      des de l'app; els controls d'abans conserven el seu, que era el d'aleshores. */
   var OBJECTIUS_DE_LAPP = '2026-12-21';
-  var OBJECTIU_INICIAL = 'millorar l\'estat físic: menys greix i més múscul';
+  var OBJECTIU_INICIAL = 'millorar l\'estat físic entrenant tant com pugui: menys greix i més múscul';
 
   function faseDe(plaM, data) {
     var fases = [];
@@ -365,11 +368,10 @@ var Seguiment = (function () {
         app: plaM['fase.' + n + '.app'] === 'SI',
         /* El resum del pla és d'aquell pla: un objectiu nou no l'arrossega. */
         resum: plaM['fase.' + n + '.app'] === 'SI' ? '' : (plaM['pla.resum'] || ''),
+        /* SENSE SESSIONS OBJECTIU. Entrena tot el que pot i s'analitza el que ha
+           fet: no hi ha cap «de 3» per complir. Les files velles es queden al full. */
         kcal: num_(plaM['fase.' + n + '.kcal']),
-        proteina: num_(plaM['fase.' + n + '.proteina']),
-        forca: num_(plaM['fase.' + n + '.forca']),
-        trail: num_(plaM['fase.' + n + '.trail']),
-        bici: num_(plaM['fase.' + n + '.bici'])
+        proteina: num_(plaM['fase.' + n + '.proteina'])
       });
     }
     fases.sort(function (a, b) {
@@ -379,7 +381,7 @@ var Seguiment = (function () {
     fases.forEach(function (f) { if (f.desde <= data) ara = f; });
     if (data >= OBJECTIUS_DE_LAPP && !(ara && ara.app)) {
       return { desde: OBJECTIUS_DE_LAPP, nom: '', objectiu: OBJECTIU_INICIAL, resum: '',
-               kcal: null, proteina: null, forca: null, trail: null, bici: null, app: false };
+               kcal: null, proteina: null, app: false };
     }
     return ara;
   }
@@ -395,12 +397,6 @@ var Seguiment = (function () {
   function desaObjectiu(p) {
     var text = Utils.talla(String((p && p.objectiu) || '').replace(/\s+/g, ' ').trim(), 300);
     if (text.length < 3) throw new Error('Escriu quin és el teu objectiu.');
-    var metes = {};
-    ['forca', 'trail', 'bici'].forEach(function (k) {
-      var v = num_(p[k]);
-      if (v !== null && (v < 0 || v > 14)) throw new Error('Les sessions per setmana han de ser entre 0 i 14.');
-      metes[k] = v ? Math.round(v) : '';
-    });
 
     var avui = Utils.avui(), h = controls(), ultim = h.length ? h[h.length - 1].data : null;
     var desde = ultim && ultim <= avui && diesEntre(ultim, avui) < 7 ? ultim : avui;
@@ -415,8 +411,7 @@ var Seguiment = (function () {
     if (n === null) n = max + 1;
 
     /* La data, l'última: si res falla pel mig, no hi ha mitja fase que mani. */
-    [['app', 'SI'], ['objectiu', text], ['forca', metes.forca], ['trail', metes.trail],
-     ['bici', metes.bici], ['desde', desde]].forEach(function (par) {
+    [['app', 'SI'], ['objectiu', text], ['desde', desde]].forEach(function (par) {
       Dades.desa('SeguimentPla', { clau: 'fase.' + n + '.' + par[0], valor: String(par[1]) }, ['clau']);
     });
     Log.info('seguiment.objectiu', 'Objectiu canviat', { fase: n, desde: desde });
@@ -427,7 +422,7 @@ var Seguiment = (function () {
   function controls() {
     var files = Dades.llegeix('Seguiment');
     files.sort(function (a, b) { return String(a.data) < String(b.data) ? -1 : 1; });
-    return files.map(function (f) {
+    return desglossa_(files.map(function (f) {
       return {
         id: f.id,
         data: String(f.data),
@@ -436,8 +431,9 @@ var Seguiment = (function () {
         cinturaValida: String(f.cintura_valida).toUpperCase() !== 'NO',
         forca: num_(f.forca),
         trail: num_(f.trail),
+        gravel: num_(f.gravel),
+        rodet: num_(f.rodet),
         bici: num_(f.bici),
-        trailGros: num_(f.trail_gros),
         energia: f.energia || '',
         son: f.son || '',
         gana: f.gana || '',
@@ -449,7 +445,32 @@ var Seguiment = (function () {
         },
         notes: f.notes || ''
       };
-    });
+    }));
+  }
+
+  /**
+   * ELS CONTROLS D'ABANS NO SEPARAVEN LA BICI. Si els entrenaments dels set dies
+   * anteriors hi són, gravel i rodet surten d'allà; si no n'hi ha cap, es
+   * queden buits, que vol dir «no se sap» i no «zero».
+   */
+  function desglossa_(h) {
+    var falten = h.filter(function (c) { return c.gravel === null && c.rodet === null; });
+    if (!falten.length || typeof Entrenaments === 'undefined') return h;
+    try {
+      var totes = Entrenaments.sessions();
+      falten.forEach(function (c) {
+        var dins = totes.filter(function (s) {
+          var n = diesEntre(s.data, c.data);
+          return n >= 1 && n <= 7;
+        });
+        if (!dins.length) return;
+        c.gravel = dins.filter(function (s) { return s.mena === 'gravel'; }).length;
+        c.rodet = dins.filter(function (s) { return s.mena === 'rodet'; }).length;
+      });
+    } catch (err) {
+      Log.avis('seguiment.carrega', 'No he pogut llegir els entrenaments: ' + err.message);
+    }
+    return h;
   }
 
   // ------------------------------------------------------- ESTAT DEL CONTROL
@@ -526,8 +547,8 @@ var Seguiment = (function () {
         tu havies marcat com a dolenta podia generar igualment un «va bé».
      3. LA CINTURA NO SALTA SETMANES EN SILENCI. Si la referència vàlida és de
         fa més d'una setmana, es diu.
-     4. HI HA LA REGLA DELS DIES DE TRAIL GROS. Era a l'especificació i no
-        estava implementada enlloc, tot i que el camp existia.
+     4. NO ES CLASSIFICA CAP SORTIDA EN LLARGA O CURTA. Es va fer quan només
+        feia trail i s'organitzava els caps de setmana; ara compta tot.
      5. ENERGIA I GANA SERVEIXEN PER A ALGUNA COSA. Es demanaven cada setmana i
         cap regla no les mirava.
      6. NO ES PARLA DE «RECOMPOSICIÓ». L'objectiu es va redefinir a posta cap a
@@ -538,16 +559,7 @@ var Seguiment = (function () {
 
     if (cur.forca !== null && cur.forca < LLINDAR.forcaMinima) {
       avisos.push({ id: 'poca_forca', nivell: 'info',
-        text: (cur.forca === 0 ? 'Cap sessió de força' : 'Només ' + cur.forca + ' sessió de força') +
-              '. Sense estímul, part del que perdis serà múscul, i menys múscul és pitjor ' +
-              'per a la forma. El mínim són dues sessions curtes.' });
-    }
-
-    if (cur.trailGros > 0) {
-      avisos.push({ id: 'trail_gros', nivell: 'info',
-        text: cur.trailGros + (cur.trailGros === 1 ? ' sortida llarga' : ' sortides llargues') +
-              ' aquesta setmana. Aquests dies toca menjar més: sense l\'extra, el dèficit ' +
-              'se\'t dispara i el següent pesatge et sortirà massa avall.' });
+        text: 'Cap sessió de força. Sense aquest estímul, part del pes que perdis serà múscul.' });
     }
 
     if (cur.energia === 'baixa' && prev && prev.energia === 'baixa' &&
@@ -623,7 +635,7 @@ var Seguiment = (function () {
     if (perSetmana !== null && perSetmana > LLINDAR.perdRapida) {
       avisos.push({ id: 'massa_rapid', nivell: 'avis',
         text: '−' + coma(perSetmana) + ' kg per setmana: massa. La franja bona és 0,4-0,7. ' +
-              'A aquest ritme part del que se\'n va és múscul. Menja més els dies de sortida llarga.' });
+              'A aquest ritme part del que se\'n va és múscul. Menja més els dies que entrenes.' });
     } else if (perSetmana !== null &&
                perSetmana >= LLINDAR.perdSana[0] && perSetmana <= LLINDAR.perdSana[1]) {
       avisos.push({ id: 'ritme_bo', nivell: 'be',
@@ -680,9 +692,9 @@ var Seguiment = (function () {
         if (m[dl] !== undefined) return;
         var s = Entrenaments.setmana(dl, totes);
         m[dl] = s.sessions ? {
-          sessions: s.sessions, trail: s.trail, bici: s.bici, forca: s.forca,
-          minuts: s.minuts, kmPeu: s.kmPeu, kmBici: s.kmBici,
-          km: s.km, desnivell: s.desnivell, kmEsforc: s.kmEsforc, llargues: s.llargues
+          sessions: s.sessions, trail: s.trail, gravel: s.gravel, rodet: s.rodet, forca: s.forca,
+          esports: s.esports, minuts: s.minuts, kmPeu: s.kmPeu, kmBici: s.kmBici,
+          km: s.km, desnivell: s.desnivell, kmEsforc: s.kmEsforc
         } : null;
       });
       return m;
@@ -694,14 +706,14 @@ var Seguiment = (function () {
 
   /**
    * Les sessions de les últimes setmanes, amb el just per comptar-les: el
-   * control nou se n'omple la força, el trail, la bici i les llargues tot sol.
+   * control nou se n'omple el trail, el gravel, el rodet i la força tot sol.
    */
   function recents_(avui) {
     if (typeof Entrenaments === 'undefined') return [];
     try {
       var desde = Utils.sumaDies(avui, -45);
       return Entrenaments.sessions().filter(function (s) { return s.data >= desde; })
-        .map(function (s) { return { data: s.data, mena: s.mena, llarga: s.llarga }; });
+        .map(function (s) { return { data: s.data, mena: s.mena }; });
     } catch (err) { return []; }
   }
 
@@ -710,13 +722,18 @@ var Seguiment = (function () {
     if (!c) return '';
     var t = [coma(c.kmEsforc) + ' km-esforç'];
     t.push(c.sessions + (c.sessions === 1 ? ' sessió' : ' sessions'));
-    if (c.bici) t.push(c.bici + ' de bici');
     if (c.minuts) t.push(coma(Math.round(c.minuts / 6) / 10) + ' hores');
-    if (c.kmPeu) t.push(coma(c.kmPeu) + ' km a peu');
-    if (c.kmBici) t.push(coma(c.kmBici) + ' km en bici');
     if (c.desnivell) t.push(Math.round(c.desnivell) + ' m D+');
-    if (c.llargues) t.push(c.llargues + (c.llargues === 1 ? ' de llarga' : ' de llargues'));
-    return t.join(', ');
+    return t.join(', ') + (c.esports && c.esports.length ? ' (' + c.esports.map(liniaEsport_).join('; ') + ')' : '');
+  }
+
+  /** «gravel: 2 sessions, 61 km, 800 m D+, 3,5 hores». Al rodet, els quilòmetres no ho són. */
+  function liniaEsport_(e) {
+    var t = [e.sessions + (e.sessions === 1 ? ' sessió' : ' sessions')];
+    if (e.km) t.push(coma(e.km) + ' km');
+    if (e.desnivell) t.push(Math.round(e.desnivell) + ' m D+');
+    if (e.minuts) t.push(coma(Math.round(e.minuts / 6) / 10) + ' hores');
+    return (e.nom || e.mena) + ': ' + t.join(', ');
   }
 
   /**
@@ -728,14 +745,13 @@ var Seguiment = (function () {
     try {
       var l = Entrenaments.sessions().filter(function (s) { return s.data > a && s.data < b; });
       if (!l.length) return 'cap entrenament apuntat';
-      var per = { forca: 0, trail: 0, bici: 0 }, min = 0;
+      var per = { trail: 0, gravel: 0, rodet: 0, forca: 0 }, min = 0;
       l.forEach(function (s) {
-        if (s.mena === 'forca' || s.mena === 'trail') per[s.mena]++;
-        if (s.mena === 'gravel' || s.mena === 'rodet') per.bici++;
+        if (per[s.mena] !== undefined) per[s.mena]++;
         min += num_(s.minuts, 0);
       });
-      return l.length + ' sessions (' + per.forca + ' de força, ' + per.trail + ' de trail, ' + per.bici +
-             ' de bici)' + (min ? ', ' + coma(Math.round(min / 6) / 10) + ' hores' : '');
+      return l.length + ' sessions (' + per.trail + ' de trail, ' + per.gravel + ' de gravel, ' + per.rodet +
+             ' de rodet, ' + per.forca + ' de força)' + (min ? ', ' + coma(Math.round(min / 6) / 10) + ' hores' : '');
     } catch (err) { return ''; }
   }
 
@@ -781,15 +797,18 @@ var Seguiment = (function () {
       cintura_valida: p.cinturaValida === false ? 'NO' : 'SI',
       forca: num_(p.forca, 0),
       trail: num_(p.trail, 0),
-      trail_gros: num_(p.trailGros, 0),
-      /* Sense dir-ho queda buit, que no és zero. */
-      bici: num_(p.bici),
       energia: p.energia || '',
       son: p.son || '',
       gana: p.gana || '',
       dieta: p.dieta || '',
       notes: p.notes || ''
     };
+    /* Sense dir-ho no s'escriu: buit no és zero, i el que ja hi havia es queda. */
+    var gravel = num_(p.gravel), rodet = num_(p.rodet), bici = num_(p.bici);
+    if (gravel !== null) fila.gravel = gravel;
+    if (rodet !== null) fila.rodet = rodet;
+    if (gravel !== null || rodet !== null) fila.bici = (gravel || 0) + (rodet || 0);
+    else if (bici !== null) fila.bici = bici;
 
     /* PER DATA, no per identificador: si tornes a desar el control del mateix
        divendres —perquè t'has equivocat teclejant— corregeix el que hi havia
@@ -830,8 +849,8 @@ var Seguiment = (function () {
       cinturaValida: jaHiEra ? jaHiEra.cinturaValida : true,
       forca: jaHiEra ? jaHiEra.forca : 0,
       trail: jaHiEra ? jaHiEra.trail : 0,
-      trailGros: jaHiEra ? jaHiEra.trailGros : 0,
-      bici: jaHiEra ? jaHiEra.bici : null,
+      gravel: jaHiEra ? jaHiEra.gravel : null,
+      rodet: jaHiEra ? jaHiEra.rodet : null,
       energia: jaHiEra ? jaHiEra.energia : '',
       son: jaHiEra ? jaHiEra.son : '',
       gana: jaHiEra ? jaHiEra.gana : '',
@@ -841,7 +860,7 @@ var Seguiment = (function () {
 
     var posats = [];
     [['pes', 'pes'], ['cintura', 'cintura'], ['forca', 'força'],
-     ['trail', 'trail'], ['bici', 'bici'], ['trailGros', 'sortides llargues']].forEach(function (par) {
+     ['trail', 'trail'], ['gravel', 'gravel'], ['rodet', 'rodet']].forEach(function (par) {
       var v = num_(a[par[0]]);
       if (v === null) return;
       fila[par[0]] = v;
@@ -870,7 +889,7 @@ var Seguiment = (function () {
       desat: true, data: data, posats: posats,
       nou: !jaHiEra,
       control: { pes: fila.pes, cintura: fila.cintura, forca: fila.forca,
-                 trail: fila.trail, bici: fila.bici, energia: fila.energia },
+                 trail: fila.trail, gravel: fila.gravel, rodet: fila.rodet, energia: fila.energia },
       id: r.id
     };
   }
@@ -1013,13 +1032,10 @@ var Seguiment = (function () {
     var objectius = [];
     if (f && f.kcal) objectius.push(f.kcal + ' kcal');
     if (f && f.proteina) objectius.push(f.proteina + ' g de proteïna');
-    if (f && f.forca) objectius.push(f.forca + ' sessions de força');
-    if (f && f.trail) objectius.push(f.trail + ' sortides de trail');
-    if (f && f.bici) objectius.push(f.bici + ' sessions de bici');
 
     var dades =
       (f ? 'El seu objectiu ara: ' + nomFase_(f) + '\n' : '') +
-      (objectius.length ? 'El que es proposa cada setmana: ' + objectius.join(', ') + '\n' : '') +
+      (objectius.length ? 'El que es proposa cada dia: ' + objectius.join(', ') + '\n' : '') +
       (f && f.resum ? 'Pla: ' + f.resum + '\n' : '') +
       '\nEls últims ' + (i - desde + 1) + ' controls, amb la data, del més antic al més recent:\n' +
       tram.join('\n') + '\n' +
@@ -1039,6 +1055,11 @@ var Seguiment = (function () {
                'després d\'una aturada és un nou punt de partida.\n' +
                'L\'OBJECTIU ÉS EL QUE TENS ESCRIT I CAP ALTRE. No donis per fet que prepara ' +
                'cap cursa ni que el trail va primer si no ho diu.\n' +
+               'NO SEGUEIX CAP PLA, I NO EN VOL CAP. Entrena tot el que pot i tant com pot. La ' +
+               'teva feina és analitzar el que ha fet: no li posis sessions per setmana, no ' +
+               'diguis que n\'ha fet poques o que n\'hi falten, i no classifiquis les ' +
+               'sortides en llargues o curtes. Parla per esports —trail, gravel, rodet i ' +
+               'força—, que tots compten igual, i compara amb el que ha fet ell abans.\n' +
                'Quan hi hagi la línia «entrenat», fes-la servir: els quilòmetres d\'esforç ' +
                '(a peu, km + desnivell/100; en gravel, km/3 + desnivell/100; al rodet, ' +
                'minuts/10) et diuen a tu el que va costar la setmana, i el nombre de ' +
@@ -1051,7 +1072,8 @@ var Seguiment = (function () {
                'Reconeix clarament el que ha fet bé. Quan una dada no quadra, digues-ho sense ' +
                'embuts però explica el perquè fisiològic. No li expliquis coses que ja se sap.\n' +
                'Català, entre 100 i 160 paraules, un o dos paràgrafs, sense llistes ni ' +
-               'titolets. Acaba amb una sola cosa concreta per a la setmana que ve.',
+               'titolets. Acaba amb la conclusió més útil que en treus: sobre el que menja, ' +
+               'com descansa o com respon el cos, no sobre quant ha d\'entrenar.',
       missatges: [{ role: 'user', parts: [{ text: dades }] }],
       model: 'bo',
       maxTokens: 1600,          // el que rumia també hi compta: vegeu 50_IA.gs
@@ -1065,10 +1087,11 @@ var Seguiment = (function () {
     var t = [];
     if (c.pes !== null) t.push(coma(c.pes) + ' kg');
     if (c.cintura !== null) t.push('cintura ' + coma(c.cintura) + ' cm' + (c.cinturaValida ? '' : ' (invàlida)'));
-    if (c.forca !== null) t.push(c.forca + ' força');
     if (c.trail !== null) t.push(c.trail + ' trail');
-    if (c.bici !== null) t.push(c.bici + ' bici');
-    if (c.trailGros) t.push(c.trailGros + (c.trailGros === 1 ? ' sortida llarga' : ' sortides llargues'));
+    if (c.gravel !== null) t.push(c.gravel + ' gravel');
+    if (c.rodet !== null) t.push(c.rodet + ' rodet');
+    if (c.gravel === null && c.rodet === null && c.bici !== null) t.push(c.bici + ' bici');
+    if (c.forca !== null) t.push(c.forca + ' força');
     if (c.energia) t.push('energia ' + c.energia);
     if (c.son) t.push('son ' + c.son);
     if (c.gana) t.push('gana ' + c.gana);
@@ -1191,7 +1214,8 @@ var Seguiment = (function () {
                'segons aquest temps. L\'objectiu és el que tens escrit i cap altre: no parlis de ' +
                'cap cursa si no hi consta.\n' +
                'Ni afalagar ni sermonejar. Català, entre 120 i 200 paraules, dos o tres ' +
-               'paràgrafs curts, sense llistes ni titolets. Acaba amb una sola cosa concreta a fer.',
+               'paràgrafs curts, sense llistes ni titolets. Acaba amb la conclusió ' +
+               'més útil que en treus, sense posar-li cap pla d\'entrenament.',
       missatges: [{ role: 'user', parts: parts }],
       model: 'bo',
       /* AMPLE, I NO PER ESCRIURE MÉS. Els models que rumien compten el que
@@ -1290,7 +1314,8 @@ var Seguiment = (function () {
       fes('cintura', 'cintura', 'cm', treu('cintura'), 'cos', false),
       fes('forca', 'força', '', treu('forca'), 'esforc', true),
       fes('trail', 'trail', '', treu('trail'), 'esforc', true),
-      fes('bici', 'bici', '', treu('bici'), 'esforc', true),
+      fes('gravel', 'gravel', '', treu('gravel'), 'esforc', true),
+      fes('rodet', 'rodet', '', treu('rodet'), 'esforc', true),
       fes('energia', 'energia', '', treu('energia', ESCALA.energia), 'sensacions', true),
       fes('son', 'son', '', treu('son', ESCALA.son), 'sensacions', true),
       fes('gana', 'gana', '', treu('gana', ESCALA.gana), 'sensacions', null),
@@ -1322,7 +1347,8 @@ var Seguiment = (function () {
       cintura: { nom: 'cintura', camp: 'cintura', unitat: 'cm' },
       forca:   { nom: 'força',   camp: 'forca',   unitat: '' },
       trail:   { nom: 'trail',   camp: 'trail',   unitat: '' },
-      bici:    { nom: 'bici',    camp: 'bici',    unitat: '' }
+      gravel:  { nom: 'gravel',  camp: 'gravel',  unitat: '' },
+      rodet:   { nom: 'rodet',   camp: 'rodet',   unitat: '' }
     };
     var demanat = Utils.aixafa(String((a && a.quina) || 'pes'));
     var clau = 'pes';
@@ -1358,7 +1384,7 @@ var Seguiment = (function () {
         var i = h.length - 1 - k;
         return {
           data: c.data, pes: c.pes, cintura: c.cintura, cinturaValida: c.cinturaValida,
-          forca: c.forca, trail: c.trail, bici: c.bici, trailGros: c.trailGros,
+          trail: c.trail, gravel: c.gravel, rodet: c.rodet, forca: c.forca,
           energia: c.energia, son: c.son, gana: c.gana, dieta: c.dieta,
           veredicte: veredicte(analitza(h, i))
         };

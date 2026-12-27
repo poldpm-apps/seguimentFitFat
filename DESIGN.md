@@ -182,8 +182,8 @@ gràfiques.
 ## Components
 
 - **Capçalera**: fletxa d'enrere (44×44), la marca petita amb «EL COS» en gravat
-  i el botó primari a la dreta (`Control`, `Captura`); a sota, el títol i la
-  fase o la setmana.
+  i el botó primari a la dreta (`Control`, `Captura`); a sota, el títol i
+  l'objectiu o la setmana.
 - **Botons**: rectangulars amb filet de tinta; el primari ple de tinta; el de
   perill ple d'ocre; `scale(.97)` en prémer; mentre espera, una ratlla corre per
   dins i el text s'amaga.
@@ -193,7 +193,7 @@ gràfiques.
   2,4 px; la d'ara, 1,4 px fosca; les velles, 1 px en rampa. El número de la
   triada va al peu, no a sobre del dibuix.
 - **Xifra** (`.xifra`): gravat, número gros, unitat petita i una línia de sota
-  (el canvi o l'objectiu de la fase).
+  (el canvi, o si són sortides o sessions).
 - **Fila de control** (`.fila-c`): número de catàleg i data, veredicte (ocre si
   cal corregir) i pes; la triada, fons blanc i filet inferior `#054a57`.
 - **Full** (modal): puja des de baix al mòbil i surt al mig a l'escriptori;
@@ -211,7 +211,7 @@ gràfiques.
 
 - **Fes** que el que és vell sigui clar i el que és d'ara, fosc.
 - **Fes** servir filets i alineació per separar; un filet fort obre cada secció.
-- **Fes** que les cinc xifres del control pesin igual; el trail i la bici no són secundaris.
+- **Fes** que les sis xifres del control pesin igual; cap esport no és secundari.
 - **Fes** servir el número de catàleg (`CTRL nnn`) com a nom d'un control.
 - **No** inventis dades als dibuixos: si no n'hi ha, la línia és plana.
 - **No** facis servir targetes arrodonides, ombres, degradats, anells ni ratxes.

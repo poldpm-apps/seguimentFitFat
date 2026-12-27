@@ -49,11 +49,11 @@ la setmana surt de regles fixes, no d'una IA.
 
 ## Capabilities and Constraints
 
-- **Seguiment**: control setmanal (pes, cintura amb opció «no és de fiar», força,
-  trail, bici, llargues, energia, son, gana, dieta, notes); veredicte i avisos de regles;
-  cinc xifres de primera (pes, cintura, força, trail, bici); la càrrega de la setmana
+- **Seguiment**: control setmanal (pes, cintura amb opció «no és de fiar», trail,
+  gravel, rodet, força, energia, son, gana, dieta, notes); veredicte i avisos de regles;
+  sis xifres de primera (pes, cintura, trail, gravel, rodet, força); la càrrega de la setmana
   del control; gràfiques de pes i cintura; comentari de l'entrenador (IA, amb els
-  vuit últims controls, la fase i el pla); fotos frontal/perfil/esquena al Drive
+  vuit últims controls i l'objectiu); fotos frontal/perfil/esquena al Drive
   (amb la càmera de l'app, que no passa per la galeria, o triades d'allà),
   **amagades per defecte**, amb la lectura de la IA comparant la més antiga amb
   l'actual de cada angle; històric de controls.
@@ -64,6 +64,8 @@ la setmana surt de regles fixes, no d'una IA.
   (una mesura, les peses, o «General»: km a peu i en bici en barres i el temps en línia); llista de sessions; apuntar a
   mà (mena, títol, km, desnivell, minuts, kcal, pulsacions, notes); importar
   captura (Strava, app de força, passos) que no escriu fins que es confirma.
+- **Sense pla**: entrena tot el que pot i l'app analitza el que ha fet. No hi ha
+  sessions per setmana per complir, i cap sortida es classifica en llarga o curta.
 - **Objectiu**: el posa ell des del Seguiment; cada canvi és una fase nova i els
   controls d'abans conserven el seu. Si passen més de tres setmanes sense control,
   el següent és un «nou punt de partida» i no es jutja cap ritme.

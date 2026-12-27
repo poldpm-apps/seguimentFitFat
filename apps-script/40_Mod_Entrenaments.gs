@@ -205,7 +205,6 @@ var Entrenaments = (function () {
                 'rodet, minuts/10; la força no en té';
 
   var LLINDAR = {
-    llarga: 12,          // km-esforç: a partir d'aquí és «de les que buiden»
     setmanaDura: 60      // km-esforç en set dies: a partir d'aquí la setmana pesa
   };
 
@@ -270,7 +269,6 @@ var Entrenaments = (function () {
         notes: String(f.notes || '')
       };
       s.kmEsforc = kmEsforc(s);
-      s.llarga = s.kmEsforc !== null && s.kmEsforc >= LLINDAR.llarga;
       return s;
     });
   }
@@ -291,7 +289,7 @@ var Entrenaments = (function () {
    * El que ha fet en set dies, resumit.
    *
    * ÉS LA UNITAT DE TOT AIXÒ i no és casualitat: el control del cos és
-   * setmanal, la fase demana sessions per setmana i l'informe del rellotge ve
+   * setmanal i l'informe del rellotge ve
    * per setmanes. Una sessió sola no es compara amb res; set dies sí.
    */
   function setmana(dilluns, totes) {
@@ -303,7 +301,7 @@ var Entrenaments = (function () {
       dilluns: dilluns, fins: fins,
       sessions: dins.length, trail: 0, gravel: 0, rodet: 0, bici: 0, forca: 0, altres: 0,
       km: 0, kmPeu: 0, kmBici: 0, desnivell: 0, minuts: 0, minutsForca: 0, kcal: 0, kmEsforc: 0,
-      llargues: 0, mesLlarga: null, llista: dins
+      mesDura: null, llista: dins
     };
 
     var per = {};
@@ -324,9 +322,8 @@ var Entrenaments = (function () {
       if (mena === 'gravel') r.kmBici += kmFets_(s);
       if (mena === 'forca') r.minutsForca += num_(s.minuts, 0);
       if (s.kmEsforc !== null) r.kmEsforc += s.kmEsforc;
-      if (s.llarga) r.llargues++;
-      if (s.kmEsforc !== null && (!r.mesLlarga || s.kmEsforc > r.mesLlarga.kmEsforc)) {
-        r.mesLlarga = s;
+      if (s.kmEsforc !== null && (!r.mesDura || s.kmEsforc > r.mesDura.kmEsforc)) {
+        r.mesDura = s;
       }
     });
 
@@ -669,7 +666,6 @@ var Entrenaments = (function () {
     if (s.km) t.push(coma(s.km, 1) + ' km');
     if (s.desnivell) t.push(Math.round(s.desnivell) + ' m D+');
     if (s.kmEsforc) t.push(coma(s.kmEsforc, 1) + ' km-esforç');
-    if (s.llargues) t.push(s.llargues + (s.llargues === 1 ? ' de llarga' : ' de llargues'));
     return t.join(' · ');
   }
 
@@ -685,7 +681,7 @@ var Entrenaments = (function () {
     var t = ['Entrenaments (' + FORMULA + '):'];
     t.push('- Aquesta setmana: ' + liniaSetmana(ara));
     t.push('- La passada: ' + liniaSetmana(abans));
-    if (ara.mesLlarga) t.push('- La més dura d\'aquesta setmana: ' + enUnaLinia(ara.mesLlarga));
+    if (ara.mesDura) t.push('- La més dura d\'aquesta setmana: ' + enUnaLinia(ara.mesDura));
     var pAra = p[dl] || p[Utils.sumaDies(dl, -7)];
     if (pAra) t.push('- Passos: ' + Math.round(pAra.mitjana) + ' de mitjana al dia (setmana del ' +
                      pAra.dilluns + ').');
@@ -697,7 +693,7 @@ var Entrenaments = (function () {
     if (!h.length) return null;
     var s = setmana(Utils.dillunsDe(desde), sessions());
     var linies = [liniaSetmana(s)];
-    if (s.mesLlarga) linies.push('La més dura: ' + enUnaLinia(s.mesLlarga));
+    if (s.mesDura) linies.push('La més dura: ' + enUnaLinia(s.mesDura));
     var p = passos()[Utils.dillunsDe(desde)];
     if (p) linies.push(Math.round(p.mitjana) + ' passos de mitjana al dia');
     return { titol: 'Entrenaments', linies: linies };
@@ -769,8 +765,7 @@ var Entrenaments = (function () {
       formula: FORMULA,
       sessions: h.slice(Math.max(0, h.length - n)).reverse().map(function (s) {
         return { data: s.data, mena: s.mena, titol: s.titol, km: s.km,
-                 desnivell: s.desnivell, minuts: s.minuts, kmEsforc: s.kmEsforc,
-                 llarga: s.llarga };
+                 desnivell: s.desnivell, minuts: s.minuts, kmEsforc: s.kmEsforc };
       })
     };
   }

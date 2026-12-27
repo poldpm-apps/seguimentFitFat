@@ -340,7 +340,7 @@ var Recull = (function () {
     var e = ambBloqueig_(function () {
       Dades.invalida('Entrenaments');
       if (Dades.capcalera('Entrenaments').indexOf('origen') === -1 ||
-          Dades.capcalera('Seguiment').indexOf('bici') === -1) Esquema.sincronitza();
+          Dades.capcalera('Seguiment').indexOf('rodet') === -1) Esquema.sincronitza();
       var q = encaixa(Dades.llegeix('Entrenaments'), b.sessions);
       q.omplen.forEach(function (o) { Dades.actualitza('Entrenaments', o.id, o.canvis); });
       if (q.noves.length) {

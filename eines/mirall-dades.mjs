@@ -79,11 +79,11 @@ export function dades(AVUI, menys) {
   const entSetmana = (dl) => {
     const fins = suma(dl, 6);
     const dins = sessions.filter((s) => s.data >= dl && s.data <= fins)
-      .map((s) => { const e = kmEsforc(s); return Object.assign({}, s, { kmEsforc: e, llarga: e !== null && e >= 12 }); });
+      .map((s) => { const e = kmEsforc(s); return Object.assign({}, s, { kmEsforc: e }); });
     const sumaCamp = (c) => dins.reduce((t, s) => t + (s[c] || 0), 0);
     const kmE = Math.round(sumaCamp('kmEsforc') * 10) / 10;
-    let mesLlarga = null;
-    dins.forEach((s) => { if (s.kmEsforc !== null && (!mesLlarga || s.kmEsforc > mesLlarga.kmEsforc)) mesLlarga = s; });
+    let mesDura = null;
+    dins.forEach((s) => { if (s.kmEsforc !== null && (!mesDura || s.kmEsforc > mesDura.kmEsforc)) mesDura = s; });
     const quants = (m) => dins.filter((s) => s.mena === m).length;
     const esports = ['trail', 'gravel', 'rodet', 'forca', 'altre'].filter(quants).map((mena) => {
       const t = (c) => Math.round(dins.filter((s) => s.mena === mena).reduce((a, s) => a + (s[c] || 0), 0) * 10) / 10;
@@ -99,7 +99,7 @@ export function dades(AVUI, menys) {
       kmPeu: Math.round(dins.filter((s) => s.mena === 'trail').reduce((t, s) => t + (s.km || 0), 0) * 10) / 10,
       kmBici: Math.round(dins.filter((s) => s.mena === 'gravel').reduce((t, s) => t + (s.km || 0), 0) * 10) / 10,
       minutsForca: dins.filter((s) => s.mena === 'forca').reduce((t, s) => t + (s.minuts || 0), 0),
-      kcal: sumaCamp('kcal'), kmEsforc: kmE, llargues: dins.filter((s) => s.llarga).length, mesLlarga, llista: dins, dura: kmE >= 60
+      kcal: sumaCamp('kcal'), kmEsforc: kmE, mesDura, llista: dins, dura: kmE >= 60
     };
   };
   const perDies = (s, camp) => {
@@ -129,7 +129,7 @@ export function dades(AVUI, menys) {
     const ara = entSetmana(dl);
     ara.passos = PASSOS[dl] || null;
     return { avui: AVUI, dilluns: dl, setmana: ara, corba, total: sessions.length,
-             llindars: { llarga: 12, setmanaDura: 60 } };
+             llindars: { setmanaDura: 60 } };
   };
 
   // ------------------------------------------------------------- seguiment
@@ -138,20 +138,20 @@ export function dades(AVUI, menys) {
     const ambFotos = i === 0 || i === 4 || i === 8 || i === N - 1;
     return {
       id: 'seg_' + (i + 1), data: diumenge(k), pes, cintura: S.cint[i], cinturaValida: i !== 2,
-      forca: S.forca[i], trail: S.trail[i], bici: i < 9 ? null : i % 3, trailGros: S.gros[i], energia: S.energia[i],
+      forca: S.forca[i], trail: S.trail[i], gravel: i < 9 ? null : i % 3, rodet: i < 9 ? null : i % 2, energia: S.energia[i],
       son: i % 4 === 0 ? 'malament' : 'normal', gana: i % 3 === 0 ? 'molta' : 'normal',
       dieta: i % 5 === 0 ? 'a mitges' : 'bé',
       fotos: ambFotos ? { frontal: 'fals_' + i + 'f', perfil: i % 8 === 0 ? 'fals_' + i + 'p' : '', esquena: 'fals_' + i + 'e' }
                       : { frontal: '', perfil: '', esquena: '' },
-      notes: i === 0 ? 'Punt de partida de la fase.' : ''
+      notes: i === 0 ? 'Punt de partida.' : ''
     };
   });
   const carregues = {};
   historic.forEach((c) => {
     const s = entSetmana(dillunsDe(c.data));
-    carregues[dillunsDe(c.data)] = s.sessions ? { sessions: s.sessions, trail: s.trail, bici: s.bici, forca: s.forca,
+    carregues[dillunsDe(c.data)] = s.sessions ? { sessions: s.sessions, trail: s.trail, gravel: s.gravel, rodet: s.rodet, forca: s.forca, esports: s.esports,
       minuts: s.minuts, kmPeu: s.kmPeu, kmBici: s.kmBici,
-      km: s.km, desnivell: s.desnivell, kmEsforc: s.kmEsforc, llargues: s.llargues } : null;
+      km: s.km, desnivell: s.desnivell, kmEsforc: s.kmEsforc } : null;
   });
   const diaDelControl = 7;
   const avuiDia = ((new Date(AVUI + 'T12:00:00').getDay() + 6) % 7) + 1;
@@ -161,25 +161,21 @@ export function dades(AVUI, menys) {
     avui: AVUI,
     historic,
     pla: {
-      'control.dia': String(diaDelControl),
-      'pla.resum': 'Dèficit moderat, proteïna alta, trail com a prioritat.',
-      'fase.1.desde': historic[0].data, 'fase.1.nom': 'Base',
-      'fase.1.objectiu': 'més magre i en forma aeròbica'
+      'control.dia': String(diaDelControl)
     },
-    fase: { desde: historic[0].data, nom: 'Base', objectiu: 'més magre i en forma aeròbica',
-            kcal: 2000, proteina: 150, forca: 2, trail: 3 },
+    fase: { desde: historic[0].data, nom: '', objectiu: "millorar l'estat físic entrenant tant com pugui: menys greix i més múscul" },
     estat: { avui: AVUI, dia: diaDelControl, toca: avuiDia >= diaDelControl,
              pendent: avuiDia >= diaDelControl && !fetAquesta, fetAquestaSetmana: fetAquesta,
              ultim: ultim.data },
     llindars: { perdSana: [0.4, 0.7], perdRapida: 0.8, saltImpossible: 3.0,
-                cinturaIncoherent: 2.5, pesEstable: 0.3, forcaMinima: 2, diesTolerats: [5, 10] },
+                cinturaIncoherent: 2.5, pesEstable: 0.3, forcaMinima: 1, diesTolerats: [5, 10], represa: 21 },
     comEsMesura: {
       pes: 'Matí, en dejú, després del lavabo. Si pots, mitjana de 2-3 dies.',
       cintura: 'Matí, en dejú, dret i relaxat. Expiració normal —ni buidar pulmons ni contreure—. Cinta al melic, sense estrènyer.',
       fotos: 'Mateix lloc, mateixa llum, mateixa hora, mateixa roba.'
     },
     carregues,
-    recents: sessions.filter((x) => x.data <= AVUI).map((x) => ({ data: x.data, mena: x.mena, llarga: x.llarga }))
+    recents: sessions.filter((x) => x.data <= AVUI).map((x) => ({ data: x.data, mena: x.mena }))
   });
 
   // ------------------------------------------------------------------ inici

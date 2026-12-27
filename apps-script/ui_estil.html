@@ -404,9 +404,9 @@ input[type="date"].entrada { min-height: 48px; }
 /* LES QUATRE XIFRES, TOTES DEL MATEIX PES. Dues per fila al mòbil, quatre
    quan n'hi caben. */
 /* DUES I TRES: el cos a dalt, i a sota el que ha fet. */
-.seg-xifres { display: grid; grid-template-columns: repeat(6, 1fr); margin-top: var(--e5); border-top: 1px solid var(--fil-fort); }
-.seg-xifres .xifra { grid-column: span 2; }
-.seg-xifres .xifra:nth-child(-n+2) { grid-column: span 3; }
+.seg-xifres { display: grid; grid-template-columns: repeat(12, 1fr); margin-top: var(--e5); border-top: 1px solid var(--fil-fort); }
+.seg-xifres .xifra { grid-column: span 3; }
+.seg-xifres .xifra:nth-child(-n+2) { grid-column: span 6; }
 .xifra { padding: var(--e4) var(--e3) var(--e4) 0; border-bottom: 1px solid var(--fil); min-width: 0; }
 .xifra + .xifra { padding-left: var(--e4); border-left: 1px solid var(--fil); }
 .seg-xifres .xifra:nth-child(3) { padding-left: 0; border-left: 0; }
@@ -582,7 +582,6 @@ input[type="date"].entrada { min-height: 48px; }
 .sessio .m { font-size: 14px; color: var(--tinta-2); grid-column: 1; }
 .sessio .ke { grid-row: 1 / 4; grid-column: 2; align-self: center; font-size: 17px; font-weight: 600; text-align: right; }
 .sessio .ke small { display: block; font-size: 12px; font-weight: 600; letter-spacing: .08em; color: var(--tinta-2); }
-.sessio[data-llarga="1"] .ke { color: var(--t4); }
 .sessio:active { background: var(--camp-alt); }
 @media (hover: hover) and (pointer: fine) { .sessio:hover { background: var(--camp-alt); } }
 
