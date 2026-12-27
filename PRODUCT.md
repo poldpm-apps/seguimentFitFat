@@ -66,6 +66,9 @@ la setmana surt de regles fixes, no d'una IA.
   captura (Strava, app de força, passos) que no escriu fins que es confirma.
 - **Sense pla**: entrena tot el que pot i l'app analitza el que ha fet. No hi ha
   sessions per setmana per complir, i cap sortida es classifica en llarga o curta.
+- **De control a control**: els entrenaments es compten des del dia del control
+  anterior fins al dia abans d'aquest. El que entrena després del control compta per
+  al següent. La pantalla d'Entrenaments sí que va de dilluns a diumenge.
 - **Objectiu**: el posa ell des del Seguiment; cada canvi és una fase nova i els
   controls d'abans conserven el seu. Si passen més de tres setmanes sense control,
   el següent és un «nou punt de partida» i no es jutja cap ritme.

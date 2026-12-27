@@ -288,17 +288,22 @@ var Entrenaments = (function () {
   /**
    * El que ha fet en set dies, resumit.
    *
-   * ÉS LA UNITAT DE TOT AIXÒ i no és casualitat: el control del cos és
-   * setmanal i l'informe del rellotge ve
-   * per setmanes. Una sessió sola no es compara amb res; set dies sí.
+   * ÉS LA UNITAT DE TOT AIXÒ: una sessió sola no es compara amb res; set
+   * dies sí. El seguiment, que va de control a control, demana el seu tram.
    */
   function setmana(dilluns, totes) {
+    var r = periode(dilluns, Utils.sumaDies(dilluns, 6), totes);
+    r.dilluns = dilluns;
+    return r;
+  }
+
+  /** El mateix resum entre dos dies qualssevol, tots dos inclosos. */
+  function periode(desde, fins, totes) {
     var h = totes || sessions();
-    var fins = Utils.sumaDies(dilluns, 6);
-    var dins = h.filter(function (s) { return s.data >= dilluns && s.data <= fins; });
+    var dins = h.filter(function (s) { return s.data >= desde && s.data <= fins; });
 
     var r = {
-      dilluns: dilluns, fins: fins,
+      fins: fins,
       sessions: dins.length, trail: 0, gravel: 0, rodet: 0, bici: 0, forca: 0, altres: 0,
       km: 0, kmPeu: 0, kmBici: 0, desnivell: 0, minuts: 0, minutsForca: 0, kcal: 0, kmEsforc: 0,
       mesDura: null, llista: dins
@@ -774,6 +779,7 @@ var Entrenaments = (function () {
     pantalla: pantalla,
     sessions: sessions,
     setmana: setmana,
+    periode: periode,
     setmanes: setmanes,
     passos: passos,
     desaSessio: desaSessio,

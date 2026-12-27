@@ -76,8 +76,7 @@ export function dades(AVUI, menys) {
   const kmEsforc = (s) => s.mena === 'rodet' ? Math.round(s.minuts) / 10 : (s.km || s.desnivell)
     ? Math.round(((s.km || 0) / (s.mena === 'gravel' ? 3 : 1) + (s.desnivell || 0) / 100) * 10) / 10 : null;
 
-  const entSetmana = (dl) => {
-    const fins = suma(dl, 6);
+  const entSetmana = (dl, fins = suma(dl, 6)) => {
     const dins = sessions.filter((s) => s.data >= dl && s.data <= fins)
       .map((s) => { const e = kmEsforc(s); return Object.assign({}, s, { kmEsforc: e }); });
     const sumaCamp = (c) => dins.reduce((t, s) => t + (s[c] || 0), 0);
@@ -147,9 +146,9 @@ export function dades(AVUI, menys) {
     };
   });
   const carregues = {};
-  historic.forEach((c) => {
-    const s = entSetmana(dillunsDe(c.data));
-    carregues[dillunsDe(c.data)] = s.sessions ? { sessions: s.sessions, trail: s.trail, gravel: s.gravel, rodet: s.rodet, forca: s.forca, esports: s.esports,
+  historic.forEach((c, i) => {
+    const s = entSetmana(i ? historic[i - 1].data : suma(c.data, -7), suma(c.data, -1));
+    carregues[c.data] = s.sessions ? { dies: 7, seguit: i > 0, sessions: s.sessions, trail: s.trail, gravel: s.gravel, rodet: s.rodet, forca: s.forca, esports: s.esports,
       minuts: s.minuts, kmPeu: s.kmPeu, kmBici: s.kmBici,
       km: s.km, desnivell: s.desnivell, kmEsforc: s.kmEsforc } : null;
   });

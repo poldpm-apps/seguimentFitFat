@@ -422,7 +422,7 @@ var Seguiment = (function () {
   function controls() {
     var files = Dades.llegeix('Seguiment');
     files.sort(function (a, b) { return String(a.data) < String(b.data) ? -1 : 1; });
-    return desglossa_(files.map(function (f) {
+    return compta_(files.map(function (f) {
       return {
         id: f.id,
         data: String(f.data),
@@ -449,23 +449,41 @@ var Seguiment = (function () {
   }
 
   /**
-   * ELS CONTROLS D'ABANS NO SEPARAVEN LA BICI. Si els entrenaments dels set dies
-   * anteriors hi són, gravel i rodet surten d'allà; si no n'hi ha cap, es
-   * queden buits, que vol dir «no se sap» i no «zero».
+   * DE CONTROL A CONTROL, I NO PER SETMANA NATURAL. El control es fa en dejú: el
+   * que entrena després aquell mateix dia compta per al següent. Des del dia del
+   * control anterior —inclòs— fins al dia abans d'aquest, cap sessió no es perd
+   * ni es compta dues vegades, es faci el control el dia que es faci. Si és el
+   * primer, o fa massa temps de l'anterior, els set dies d'abans.
    */
-  function desglossa_(h) {
-    var falten = h.filter(function (c) { return c.gravel === null && c.rodet === null; });
-    if (!falten.length || typeof Entrenaments === 'undefined') return h;
+  function finestra_(h, i) {
+    var cur = h[i].data, prev = i > 0 ? h[i - 1].data : null;
+    var dies = prev ? diesEntre(prev, cur) : 0;
+    var seguit = dies > 0 && dies <= LLINDAR.represa;
+    return { desde: seguit ? prev : mou_(cur, -7), fins: mou_(cur, -1), dies: seguit ? dies : 7, seguit: seguit };
+  }
+  function mou_(iso, n) {
+    var d = new Date(iso + 'T12:00:00');
+    d.setDate(d.getDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+
+  /**
+   * LES SESSIONS, COMPTADES DELS ENTRENAMENTS. Una sortida que arriba tard —el
+   * rellotge no s'havia sincronitzat quan va fer el control— s'hi afegeix sola.
+   * El que hagi apuntat a mà de més es respecta. Sense res apuntat es queda com
+   * estava: buit vol dir «no se sap» i no «zero».
+   */
+  function compta_(h) {
+    if (!h.length || typeof Entrenaments === 'undefined') return h;
     try {
       var totes = Entrenaments.sessions();
-      falten.forEach(function (c) {
-        var dins = totes.filter(function (s) {
-          var n = diesEntre(s.data, c.data);
-          return n >= 1 && n <= 7;
-        });
+      h.forEach(function (c, i) {
+        var f = finestra_(h, i);
+        var dins = totes.filter(function (s) { return s.data >= f.desde && s.data <= f.fins; });
         if (!dins.length) return;
-        c.gravel = dins.filter(function (s) { return s.mena === 'gravel'; }).length;
-        c.rodet = dins.filter(function (s) { return s.mena === 'rodet'; }).length;
+        ['trail', 'gravel', 'rodet', 'forca'].forEach(function (k) {
+          c[k] = Math.max(c[k] || 0, dins.filter(function (s) { return s.mena === k; }).length);
+        });
       });
     } catch (err) {
       Log.avis('seguiment.carrega', 'No he pogut llegir els entrenaments: ' + err.message);
@@ -669,7 +687,7 @@ var Seguiment = (function () {
 
   // -------------------------------------------------- EL QUE HA ENTRENAT
   /**
-   * La càrrega de cada setmana, si el mòdul d'entrenaments hi és.
+   * La càrrega que porta cada control, si el mòdul d'entrenaments hi és.
    *
    * PER QUÈ AMB `typeof` I DINS D'UN `try`. Perquè aquí el que mana és el cos:
    * el pes, la cintura i les fotos han de seguir sortint sencers encara que
@@ -677,7 +695,7 @@ var Seguiment = (function () {
    * peti. La càrrega és context, i el context que falta no ha de tombar la
    * pantalla que l'anava a fer servir.
    *
-   * I ES LLEGEIX UN SOL COP. `Entrenaments.setmana` accepta la llista ja
+   * I ES LLEGEIX UN SOL COP. `Entrenaments.periode` accepta la llista ja
    * llegida justament per això: vuit controls no poden ser vuit lectures del
    * mateix full.
    */
@@ -687,11 +705,11 @@ var Seguiment = (function () {
       var totes = Entrenaments.sessions();
       if (!totes.length) return {};
       var m = {};
-      h.forEach(function (c) {
-        var dl = dillunsDe(c.data);
-        if (m[dl] !== undefined) return;
-        var s = Entrenaments.setmana(dl, totes);
-        m[dl] = s.sessions ? {
+      h.forEach(function (c, i) {
+        var f = finestra_(h, i);
+        var s = Entrenaments.periode(f.desde, f.fins, totes);
+        m[c.data] = s.sessions ? {
+          dies: f.dies, seguit: f.seguit,
           sessions: s.sessions, trail: s.trail, gravel: s.gravel, rodet: s.rodet, forca: s.forca,
           esports: s.esports, minuts: s.minuts, kmPeu: s.kmPeu, kmBici: s.kmBici,
           km: s.km, desnivell: s.desnivell, kmEsforc: s.kmEsforc
@@ -743,7 +761,7 @@ var Seguiment = (function () {
   function entremig_(a, b) {
     if (typeof Entrenaments === 'undefined') return '';
     try {
-      var l = Entrenaments.sessions().filter(function (s) { return s.data > a && s.data < b; });
+      var l = Entrenaments.sessions().filter(function (s) { return s.data >= a && s.data < b; });
       if (!l.length) return 'cap entrenament apuntat';
       var per = { trail: 0, gravel: 0, rodet: 0, forca: 0 }, min = 0;
       l.forEach(function (s) {
@@ -768,7 +786,7 @@ var Seguiment = (function () {
       estat: estat(avui),
       llindars: LLINDAR,
       comEsMesura: COM_ES_MESURA,
-      /* La càrrega real de cada setmana amb control, per dilluns. Buit si
+      /* La càrrega real que porta cada control, per la seva data. Buit si
          encara no hi ha cap entrenament apuntat: la pantalla ho sap gestionar
          i no ha de saber per què. */
       carregues: carregues_(h),
@@ -1016,16 +1034,17 @@ var Seguiment = (function () {
        anat com ha anat. Sense això li estàvem demanant que ho endevinés. */
     var carr = carregues_(h);
     for (var t = desde; t <= i; t++) {
-      var lc = liniaCarrega_(carr[dillunsDe(h[t].data)]);
+      var lc = liniaCarrega_(carr[h[t].data]);
       /* ELS DIES QUE HAN PASSAT, ESCRITS. Una llista de controls sembla una
          llista de setmanes seguides, i entre dos n'hi pot haver quinze. */
       var fa = t > 0 ? diesEntre(h[t - 1].data, h[t].data) : 0;
       if (t > desde && fa > LLINDAR.diesTolerats[1]) {
-        var mig = entremig_(h[t - 1].data, h[t].data);
+        var mig = fa > LLINDAR.represa ? entremig_(h[t - 1].data, h[t].data) : '';
         tram.push('  [' + fa + ' dies sense cap control' + (mig ? '; en aquest temps: ' + mig : '') + ']');
       }
       tram.push('- ' + h[t].data + ': ' + linia_(h[t]) +
-                (lc ? '\n    entrenat: ' + lc : '') +
+                (lc ? '\n    entrenat ' + (carr[h[t].data].seguit ? 'des del control anterior (' + fa + ' dies)'
+                                               : 'els 7 dies d\'abans') + ': ' + lc : '') +
                 (t === i ? '   ← aquest' : ''));
     }
 
@@ -1060,6 +1079,7 @@ var Seguiment = (function () {
                'diguis que n\'ha fet poques o que n\'hi falten, i no classifiquis les ' +
                'sortides en llargues o curtes. Parla per esports —trail, gravel, rodet i ' +
                'força—, que tots compten igual, i compara amb el que ha fet ell abans.\n' +
+               'El control es fa en dejú: el que entrena aquell dia compta per al següent. ' +
                'Quan hi hagi la línia «entrenat», fes-la servir: els quilòmetres d\'esforç ' +
                '(a peu, km + desnivell/100; en gravel, km/3 + desnivell/100; al rodet, ' +
                'minuts/10) et diuen a tu el que va costar la setmana, i el nombre de ' +

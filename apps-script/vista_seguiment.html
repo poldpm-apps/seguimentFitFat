@@ -496,7 +496,7 @@ App.registraVista('seguiment', {
        que aquella setmana no vas moure't, i el que passa és que no la vas
        importar. */
     function laCarrega(cur) {
-      var c = (d.carregues || {})[dillunsDe(cur.data)];
+      var c = (d.carregues || {})[cur.data];
       if (!c) return '';
       var t = [];
       var esforc = ambEsforc() || c.minuts === undefined;
@@ -507,7 +507,7 @@ App.registraVista('seguiment', {
         if (c.kmBici) t.push(coma(c.kmBici, 1) + ' km en bici');
       }
       return '<button class="carrega" data-entrena="1">' +
-        '<span class="gravat">' + (esforc ? 'Càrrega de la setmana' : 'Entrenat aquella setmana') + '</span>' +
+        '<span class="gravat">' + (esforc ? 'Càrrega ' : 'Entrenat ') + (c.seguit ? 'des del control anterior' + (c.dies === 7 ? '' : ' · ' + c.dies + (c.dies === 1 ? ' dia' : ' dies')) : 'els 7 dies d\'abans') + '</span>' +
         '<span class="carrega-linia"><span class="carrega-km">' +
           (esforc ? esc(coma(c.kmEsforc, 1)) + '<small>km-esforç</small>'
             : c.minuts ? esc(hores(c.minuts)) : c.sessions + '<small>' + (c.sessions === 1 ? 'sessió' : 'sessions') + '</small>') + '</span>' +
@@ -521,6 +521,14 @@ App.registraVista('seguiment', {
     function hores(min) {
       var t = Math.round(min), h = Math.floor(t / 60), m = t % 60;
       return h ? h + ' h ' + (m < 10 ? '0' : '') + m : m + ' min';
+    }
+
+    /* La setmana que tanca un control: la del dia abans, que un control fet el
+       dilluns parla de la setmana passada i no de la que tot just comença. */
+    function setmanaDe(iso) {
+      var x = new Date(iso + 'T12:00:00');
+      x.setDate(x.getDate() - 1);
+      return dillunsDe([x.getFullYear(), ('0' + (x.getMonth() + 1)).slice(-2), ('0' + x.getDate()).slice(-2)].join('-'));
     }
 
     function dillunsDe(iso) {
@@ -555,7 +563,7 @@ App.registraVista('seguiment', {
       var alt = TOP + (N - 1) * PAS + (pendent ? 28 : 10);
       var maxDia = 0;
       vistes.forEach(function (c) {
-        var dd = setmanes && setmanes[dillunsDe(c.data)];
+        var dd = setmanes && setmanes[setmanaDe(c.data)];
         if (dd) dd.forEach(function (v) { if (v > maxDia) maxDia = v; });
       });
       var K = maxDia ? Math.min(1.8, 44 / maxDia) : 0;
@@ -568,7 +576,7 @@ App.registraVista('seguiment', {
       var cos = '', etiqueta = '';
       vistes.forEach(function (c, n) {
         var j = desde + n, base = TOP + n * PAS;
-        var dd = (setmanes && setmanes[dillunsDe(c.data)]) || [0, 0, 0, 0, 0, 0, 0];
+        var dd = (setmanes && setmanes[setmanaDe(c.data)]) || [0, 0, 0, 0, 0, 0, 0];
         var pts = [];
         for (var x = 0; x <= W; x += 3) {
           var y = 0;
@@ -591,7 +599,7 @@ App.registraVista('seguiment', {
           '<text x="0" y="' + (yP + 17) + '" style="fill:var(--tinta-2)">' + cat(h.length) + ' · PENDENT</text>';
       }
       var resum = vistes.map(function (c) {
-        var dd = setmanes && setmanes[dillunsDe(c.data)];
+        var dd = setmanes && setmanes[setmanaDe(c.data)];
         var tot = dd ? dd.reduce(function (s, v) { return s + v; }, 0) : null;
         return curta(c.data) + (tot === null ? '' : ' ' + (carenesEnMinuts ? hores(tot) : coma(Math.round(tot * 10) / 10, 1) + ' km-esforç'));
       }).join(', ');
@@ -613,7 +621,7 @@ App.registraVista('seguiment', {
     function llegeixSetmanes(ambXarxa) {
       var h = d.historic;
       if (!h.length) return;
-      var dl = dillunsDe(h[h.length - 1].data);
+      var dl = setmanaDe(h[h.length - 1].data);
       function omple(r) {
         var c = r.corba || [];
         setmanes = {};
@@ -892,14 +900,17 @@ App.registraVista('seguiment', {
       var esNou = !c;
       var v = c || { data: d.estat.avui, cinturaValida: true, forca: 0, trail: 0, gravel: 0, rodet: 0 };
 
-      /* ELS SET DIES D'ABANS DEL CONTROL, comptats dels entrenaments. El dia
-         del control no hi entra: es fa en dejú, i la sortida d'aquell matí
-         encara no hi és. Ja comptarà al següent, i així no se'n perd cap. */
+      /* DES DEL CONTROL ANTERIOR FINS AL DIA ABANS, com fa el servidor. El dia
+         del control no hi entra: es fa en dejú, i la sortida d'aquell dia encara
+         no hi és. Comptarà al següent, i així no se'n perd cap ni es repeteix. */
       function comptaSessions(data) {
         var r = { trail: 0, gravel: 0, rodet: 0, forca: 0, hiHa: false };
+        var prev = d.historic.filter(function (c) { return c.data < data; }).pop();
+        var tram = prev ? dies(prev.data, data) : 0;
+        if (!(tram > 0 && tram <= (d.llindars.represa || 21))) tram = 7;
         (d.recents || []).forEach(function (s) {
-          var dies = Math.round((new Date(data + 'T12:00:00') - new Date(s.data + 'T12:00:00')) / 864e5);
-          if (!(dies >= 1 && dies <= 7)) return;
+          var fa = dies(s.data, data);
+          if (!(fa >= 1 && fa <= tram)) return;
           r.hiHa = true;
           if (typeof r[s.mena] === 'number') r[s.mena]++;
         });
@@ -949,9 +960,9 @@ App.registraVista('seguiment', {
                     'value="' + (n === null || n === undefined ? '' : n) + '"></div>';
               }).join('') +
             '</div>' +
-            '<p class="menut" style="margin-top:var(--e2)">Les sessions de la setmana.</p>' +
+            '<p class="menut" style="margin-top:var(--e2)">Les sessions des del control anterior.</p>' +
             (esNou ? '<p class="menut" id="s-comptat"' + (comptat.hiHa ? '' : ' hidden') + '>' +
-              'Ja comptades: són les dels set dies d\'abans del control. Canvia-les si no quadren.</p>' : '') +
+              'Ja comptades. El que entrenis el dia del control comptarà per al pròxim.</p>' : '') +
           '</div>' +
 
           tria('energia', 'Energia', ['baixa', 'normal', 'alta'], v.energia) +
@@ -1075,7 +1086,7 @@ App.registraVista('seguiment', {
 
       var ent = arrel.querySelector('[data-entrena]');
       if (ent) ent.addEventListener('click', function () {
-        App.ves('entrenaments', { desde: dillunsDe(triat || d.estat.avui) });
+        App.ves('entrenaments', { desde: triat ? setmanaDe(triat) : dillunsDe(d.estat.avui) });
       });
 
       arrel.querySelectorAll('[data-nou]').forEach(function (b) {

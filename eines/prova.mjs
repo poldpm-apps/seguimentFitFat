@@ -1284,8 +1284,8 @@ console.log('\nSeguiment: les fotos es comparen, no s\'ensenyen');
     IA: { disponible: () => true, motiu: () => null,
           genera: (p) => { ditAmbCarrega = p; return { text: 'x' }; } },
     Entrenaments: {
-      sessions: () => [{ data: '2026-06-19', mena: 'trail', kmEsforc: 25 }],
-      setmana: (dl) => (dl === '2026-06-15'
+      sessions: () => [{ data: '2026-06-18', mena: 'trail', kmEsforc: 25 }],
+      periode: (desde, fins) => (desde === '2026-06-12' && fins === '2026-06-18'
         ? { sessions: 3, trail: 3, forca: 0, km: 30, desnivell: 1600,
             kmEsforc: 46, esports: [{ mena: 'trail', nom: 'trail', sessions: 3, km: 30, desnivell: 1600, minuts: 240 }] }
         : { sessions: 0, trail: 0, forca: 0, km: 0, desnivell: 0, kmEsforc: 0 })
@@ -1295,16 +1295,16 @@ console.log('\nSeguiment: les fotos es comparen, no s\'ensenyen');
   vm.runInContext(srvFont, ctxE);
 
   const ambC = ctxE.Seguiment.pantalla().carregues;
-  cal('amb el mòdul, la càrrega arriba a la pantalla per dilluns',
-      ambC['2026-06-15'] && ambC['2026-06-15'].kmEsforc === 46, JSON.stringify(ambC));
+  cal('amb el mòdul, la càrrega arriba a la pantalla per control',
+      ambC['2026-06-19'] && ambC['2026-06-19'].kmEsforc === 46, JSON.stringify(ambC));
   cal('i les setmanes sense cap entrenament queden a null, no a zero',
-      ambC['2026-06-08'] === null || ambC['2026-06-08'] === undefined,
+      ambC['2026-06-12'] === null || ambC['2026-06-12'] === undefined,
       JSON.stringify(ambC));
 
   ctxE.Seguiment.comenta('2026-06-19');
   const textC = String(ditAmbCarrega.missatges[0].parts[0].text);
   cal('i al comentari hi va la càrrega de la setmana, no el nombre de sortides',
-      /entrenat: 46 km-esforç/.test(textC) && /\(trail: 3 sessions, 30 km, 1600 m D\+, 4 hores\)/.test(textC),
+      /entrenat des del control anterior \(7 dies\): 46 km-esforç/.test(textC) && /\(trail: 3 sessions, 30 km, 1600 m D\+, 4 hores\)/.test(textC),
       textC.slice(0, 400));
   cal('i se li diu que a ell no li parli de km-esforç',
       /no li parlis de km-esforç/.test(String(ditAmbCarrega.sistema)));
@@ -1330,7 +1330,7 @@ console.log('\nSeguiment: les fotos es comparen, no s\'ensenyen');
              desa: (full, o) => { if (full !== 'SeguimentPla') throw new Error('full ' + full); plaVell[o.clau] = o.valor; } },
     IA: { disponible: () => true, motiu: () => null, genera: (p) => { ditTornada = p; return { text: 'x' }; } },
     Entrenaments: { sessions: () => [{ data: '2026-10-10', mena: 'trail', minuts: 90 }, { data: '2026-11-10', mena: 'forca', minuts: 60 }],
-                    setmana: () => ({ sessions: 0 }) }
+                    periode: () => ({ sessions: 0 }) }
   });
   vm.createContext(ctxT);
   vm.runInContext(srvFont, ctxT);
@@ -1355,6 +1355,26 @@ console.log('\nSeguiment: les fotos es comparen, no s\'ensenyen');
     const x = T.pantalla().historic; ctxT.Entrenaments.sessions = E;
     return x[2].gravel === 1 && x[2].rodet === 1 && x[1].gravel === null;
   })());
+  /* EL PUNT CEC DEL DIUMENGE: entrenar després del control. Ha de comptar un cop,
+     i al control següent, es faci el dilluns, el dissabte o quinze dies després. */
+  {
+    const E = ctxT.Entrenaments.sessions, guardats = llarg.slice();
+    const fes = (d, m) => ({ data: d, mena: m });
+    const compta = (dates, ses) => {
+      llarg.length = 0; dates.forEach((d, k) => llarg.push({ id: 'k' + k, data: d, pes: 70, cintura_valida: 'SI' }));
+      ctxT.Entrenaments.sessions = () => ses;
+      return T.pantalla().historic.map((x) => x.rodet || 0).join();
+    };
+    const diumenge = [fes('2026-12-27', 'rodet')];
+    cal('un entrenament el diumenge, després del control, compta al següent i només un cop',
+        compta(['2026-12-20', '2026-12-27', '2027-01-03', '2027-01-10'], diumenge) === '0,0,1,0');
+    cal('encara que el següent sigui dilluns, dissabte o dues setmanes després',
+        ['2027-01-04', '2027-01-02', '2027-01-10'].every((d) => compta(['2026-12-20', '2026-12-27', d], diumenge) === '0,0,1'));
+    const cada = Array.from({ length: 25 }, (_, k) => fes(new Date(Date.UTC(2026, 11, 1 + k, 12)).toISOString().slice(0, 10), 'rodet'));
+    cal('amb controls en dies desiguals, cap sessió no es perd ni es repeteix',
+        compta(['2026-12-01', '2026-12-07', '2026-12-15', '2026-12-26'], cada) === '0,6,8,11');
+    llarg.length = 0; guardats.forEach((x) => llarg.push(x)); ctxT.Entrenaments.sessions = E;
+  }
   T.comenta('2026-09-11');
   cal("però el control d'aleshores es llegeix amb l'objectiu d'aleshores", /CursaVella/.test(ditTornada.missatges[0].parts[0].text));
 
@@ -2162,12 +2182,13 @@ console.log('\nEl cos de punta a punta: el control, la sessió i la càrrega');
       ultima.dilluns === '2026-09-21' && ultima.kmEsforc === 21 && ultima.sessions === 2,
       JSON.stringify(ultima));
 
-  const c = ctx.Seguiment.pantalla().carregues['2026-09-21'];
+  const c = ctx.Seguiment.pantalla().carregues['2026-09-27'];
   cal('al control setmanal hi surt la càrrega de la setmana', !!c, JSON.stringify(c));
   cal('amb els km-esforç, les sessions i el desnivell dels entrenaments',
       !!c && c.kmEsforc === 21 && c.sessions === 2 && c.desnivell === 900, JSON.stringify(c));
 
   cal('gravel i rodet es desen per separat', elDia.gravel === 1 && elDia.rodet === 2 && elDia.bici === 3, JSON.stringify(elDia));
+  cal('una sessió que arriba tard no abaixa ni duplica el que ja hi ha', elDia.trail === 3 && elDia.forca === 2);
   const altra = ctx.Seguiment.desaControl({ data: '2026-09-27', pes: '78.1' });
   cal('i no dir-los no els esborra', ctx.Seguiment.pantalla().historic.find((x) => x.data === '2026-09-27').gravel === 1);
   cal('tornar a desar el mateix dia corregeix, no en fa un bessó',
@@ -2227,7 +2248,7 @@ console.log('\nEl disseny: les carenes són de debò i la paleta és la de la ic
      servidor dels entrenaments. Ni un cim inventat: l'esbós feia servir
      soroll aleatori per fer-les boniques, i a l'app no n'hi pot haver. */
   cal('el servidor dona la càrrega dia a dia de cada setmana', /dies: perDies_\(s, 'kmEsforc'\), diesMin: perDies_\(s, 'minuts'\)/.test(srv));
-  cal('les carenes es dibuixen amb això', /x\.dies/.test(seg) && /setmanes\[dillunsDe\(c\.data\)\]/.test(seg));
+  cal('les carenes es dibuixen amb això', /x\.dies/.test(seg) && /setmanes\[setmanaDe\(c\.data\)\]/.test(seg));
   cal("i no hi ha res a l'atzar al dibuix", !/Math\.random/.test(seg + ent));
   const ctx = carregaTotElServidor();
   const fulls = { Entrenaments: [
