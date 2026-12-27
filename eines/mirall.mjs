@@ -147,6 +147,8 @@ const MOCK = `
     if (modul === 'seguiment') {
       if (accio === 'pantalla') return copia(SEGUIMENT);
       if (accio === 'desa') return desaControlMirall(p);
+      if (accio === 'desaObjectiu') { SEGUIMENT.fase = { desde: AVUI, nom: '', objectiu: p.objectiu, forca: Number(p.forca) || null,
+        trail: Number(p.trail) || null, bici: Number(p.bici) || null, app: true }; return { desat: true, fase: SEGUIMENT.fase }; }
       if (accio === 'pujaFoto') return { id: 'mirall', angle: p.angle, data: p.data };
       if (accio === 'esborraFoto') { window.__ultimEsborrat = p; return { tret: true, paperera: true }; }
       if (accio === 'comenta') return { comentari: 'Comentari inventat del mirall: aqui no hi ha cap IA.', data: p.data };

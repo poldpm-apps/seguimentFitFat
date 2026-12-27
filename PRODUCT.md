@@ -53,7 +53,8 @@ la setmana surt de regles fixes, no d'una IA.
   trail, bici, llargues, energia, son, gana, dieta, notes); veredicte i avisos de regles;
   cinc xifres de primera (pes, cintura, força, trail, bici); la càrrega de la setmana
   del control; gràfiques de pes i cintura; comentari de l'entrenador (IA, amb els
-  vuit últims controls, la fase i el pla); fotos frontal/perfil/esquena al Drive,
+  vuit últims controls, la fase i el pla); fotos frontal/perfil/esquena al Drive
+  (amb la càmera de l'app, que no passa per la galeria, o triades d'allà),
   **amagades per defecte**, amb la lectura de la IA comparant la més antiga amb
   l'actual de cada angle; històric de controls.
 - **Entrenaments**: dues vistes, «Dades» (la que surt sempre: xifres reals, amb
@@ -63,6 +64,9 @@ la setmana surt de regles fixes, no d'una IA.
   (una mesura, les peses, o «General»: km a peu i en bici en barres i el temps en línia); llista de sessions; apuntar a
   mà (mena, títol, km, desnivell, minuts, kcal, pulsacions, notes); importar
   captura (Strava, app de força, passos) que no escriu fins que es confirma.
+- **Objectiu**: el posa ell des del Seguiment; cada canvi és una fase nova i els
+  controls d'abans conserven el seu. Si passen més de tres setmanes sense control,
+  el següent és un «nou punt de partida» i no es jutja cap ritme.
 - La resposta de la IA es pot tallar: es reintenta i, si encara es talla, la
   pantalla ho diu. No es desa mai una lectura a mitges.
 - Res de funcions noves respecte de JEFE sense que ell ho aprovi. Ell no paga res.

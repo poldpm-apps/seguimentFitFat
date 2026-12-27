@@ -96,6 +96,9 @@ function MODUL_SEGUIMENT() {
       desa:        function (p) { return Seguiment.desaControl(p); },
       esborraFoto: function (p) { return Seguiment.esborraFoto(p.data, p.angle); },
 
+      /* L'objectiu el canvia ell des de la pantalla, sense obrir el full. */
+      desaObjectiu: function (p) { return Seguiment.desaObjectiu(p); },
+
       /* MIRAR-SE LES FOTOS DE DEBÒ.
          Les fotos no són una galeria: la galeria ja la té al telèfon. Són la
          part del seguiment que la bàscula no diu, i qui les ha de llegir és
@@ -304,11 +307,12 @@ var Seguiment = (function () {
   var LLINDAR = {
     perdSana: [0.4, 0.7],   // kg/setmana: la franja bona
     perdRapida: 0.8,        // kg/setmana: per sobre, s'hi perd múscul
-    saltImpossible: 3.0,    // kg/setmana amunt o avall: error de tecla o de bàscula
+    saltImpossible: 3.0,    // kg PER SETMANA amunt o avall: error de tecla o de bàscula
     cinturaIncoherent: 2.5, // cm de baixada amb el pes quiet
     pesEstable: 0.3,        // kg: per sota d'això, el pes «no s'ha mogut»
     forcaMinima: 2,         // sessions/setmana
-    diesTolerats: [5, 10]   // un control «setmanal» que caigui fora, es normalitza
+    diesTolerats: [5, 10],  // un control «setmanal» que caigui fora, es normalitza
+    represa: 21             // més dies que aquests sense control: es torna a començar
   };
 
   var CARPETA_FOTOS = 'JEFE · Seguiment físic';
@@ -341,6 +345,12 @@ var Seguiment = (function () {
      Al full hi ha files `fase.1.desde`, `fase.1.nom`, `fase.1.kcal`… La que mana
      és l'última que ja ha començat. Afegir-ne una és afegir files, no tocar
      codi: era el requisit explícit de cara a l'1 de setembre. */
+  /* EL PLA QUE VENIA DE JEFE HA CADUCAT. Preparava una cosa que ja ha passat i
+     la IA encara en parlava. Des d'aquest dia només valen els objectius posats
+     des de l'app; els controls d'abans conserven el seu, que era el d'aleshores. */
+  var OBJECTIUS_DE_LAPP = '2026-12-21';
+  var OBJECTIU_INICIAL = 'millorar l\'estat físic: menys greix i més múscul';
+
   function faseDe(plaM, data) {
     var fases = [];
     for (var k in plaM) {
@@ -349,8 +359,12 @@ var Seguiment = (function () {
       var n = m[1];
       fases.push({
         desde: plaM[k],
-        nom: plaM['fase.' + n + '.nom'] || 'Fase ' + n,
+        nom: plaM['fase.' + n + '.nom'] || (plaM['fase.' + n + '.app'] === 'SI' ? '' : 'Fase ' + n),
         objectiu: plaM['fase.' + n + '.objectiu'] || '',
+        numero: Number(n),
+        app: plaM['fase.' + n + '.app'] === 'SI',
+        /* El resum del pla és d'aquell pla: un objectiu nou no l'arrossega. */
+        resum: plaM['fase.' + n + '.app'] === 'SI' ? '' : (plaM['pla.resum'] || ''),
         kcal: num_(plaM['fase.' + n + '.kcal']),
         proteina: num_(plaM['fase.' + n + '.proteina']),
         forca: num_(plaM['fase.' + n + '.forca']),
@@ -358,10 +372,55 @@ var Seguiment = (function () {
         bici: num_(plaM['fase.' + n + '.bici'])
       });
     }
-    fases.sort(function (a, b) { return a.desde < b.desde ? -1 : 1; });
+    fases.sort(function (a, b) {
+      return a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : a.numero - b.numero;
+    });
     var ara = null;
     fases.forEach(function (f) { if (f.desde <= data) ara = f; });
+    if (data >= OBJECTIUS_DE_LAPP && !(ara && ara.app)) {
+      return { desde: OBJECTIUS_DE_LAPP, nom: '', objectiu: OBJECTIU_INICIAL, resum: '',
+               kcal: null, proteina: null, forca: null, trail: null, bici: null, app: false };
+    }
     return ara;
+  }
+
+  function nomFase_(f) { return [f.nom, f.objectiu].filter(Boolean).join(' — '); }
+
+  /**
+   * UN OBJECTIU NOU ÉS UNA FASE NOVA, i no una correcció de la vella: els
+   * controls d'abans es van fer buscant una altra cosa i s'han de llegir amb
+   * la d'aleshores. Comença amb l'últim control, si és d'aquesta setmana, que
+   * és el que té al davant quan el canvia.
+   */
+  function desaObjectiu(p) {
+    var text = Utils.talla(String((p && p.objectiu) || '').replace(/\s+/g, ' ').trim(), 300);
+    if (text.length < 3) throw new Error('Escriu quin és el teu objectiu.');
+    var metes = {};
+    ['forca', 'trail', 'bici'].forEach(function (k) {
+      var v = num_(p[k]);
+      if (v !== null && (v < 0 || v > 14)) throw new Error('Les sessions per setmana han de ser entre 0 i 14.');
+      metes[k] = v ? Math.round(v) : '';
+    });
+
+    var avui = Utils.avui(), h = controls(), ultim = h.length ? h[h.length - 1].data : null;
+    var desde = ultim && ultim <= avui && diesEntre(ultim, avui) < 7 ? ultim : avui;
+
+    var plaM = pla(), max = 0, n = null;
+    for (var k in plaM) {
+      var m = k.match(/^fase\.(\d+)\./);
+      if (m) max = Math.max(max, Number(m[1]));
+    }
+    var ara = faseDe(plaM, avui);
+    if (ara && ara.app && ara.desde >= desde) { n = ara.numero; desde = ara.desde; }
+    if (n === null) n = max + 1;
+
+    /* La data, l'última: si res falla pel mig, no hi ha mitja fase que mani. */
+    [['app', 'SI'], ['objectiu', text], ['forca', metes.forca], ['trail', metes.trail],
+     ['bici', metes.bici], ['desde', desde]].forEach(function (par) {
+      Dades.desa('SeguimentPla', { clau: 'fase.' + n + '.' + par[0], valor: String(par[1]) }, ['clau']);
+    });
+    Log.info('seguiment.objectiu', 'Objectiu canviat', { fase: n, desde: desde });
+    return { desat: true, fase: faseDe(pla(), avui) };
   }
 
   // -------------------------------------------------------------- l'històric
@@ -481,7 +540,7 @@ var Seguiment = (function () {
       avisos.push({ id: 'poca_forca', nivell: 'info',
         text: (cur.forca === 0 ? 'Cap sessió de força' : 'Només ' + cur.forca + ' sessió de força') +
               '. Sense estímul, part del que perdis serà múscul, i menys múscul és pitjor ' +
-              'per a la cursa. El mínim són dues sessions curtes de tren superior.' });
+              'per a la forma. El mínim són dues sessions curtes.' });
     }
 
     if (cur.trailGros > 0) {
@@ -491,9 +550,10 @@ var Seguiment = (function () {
               'se\'t dispara i el següent pesatge et sortirà massa avall.' });
     }
 
-    if (cur.energia === 'baixa' && prev && prev.energia === 'baixa') {
+    if (cur.energia === 'baixa' && prev && prev.energia === 'baixa' &&
+        diesEntre(prev.data, cur.data) <= LLINDAR.diesTolerats[1]) {
       avisos.push({ id: 'energia_baixa', nivell: 'avis',
-        text: 'Segona setmana seguida amb l\'energia baixa. Amb dèficit i trail, això ' +
+        text: 'Segona setmana seguida amb l\'energia baixa. Amb dèficit i entrenant, això ' +
               'sol voler dir que menges poc els dies que et mous, no que entrenis massa.' });
     }
 
@@ -502,10 +562,24 @@ var Seguiment = (function () {
     var dies = diesEntre(prev.data, cur.data);
     var delta = Math.round((cur.pes - prev.pes) * 100) / 100;
 
-    if (Math.abs(delta) > LLINDAR.saltImpossible) {
+    /* HA TORNAT DESPRÉS D'UNA ATURADA. El setembre no és la setmana passada: el
+       canvi es diu sencer i amb el temps que ha passat, i no es jutja cap ritme.
+       A partir d'aquí es torna a comparar de setmana a setmana. */
+    if (dies > LLINDAR.represa) {
+      var abansC = cinturaAnterior(h, i);
+      var dc = cur.cinturaValida && cur.cintura !== null && abansC && abansC.data === prev.data
+        ? Math.round((cur.cintura - abansC.cintura) * 10) / 10 : null;
+      avisos.unshift({ id: 'represa', nivell: 'info',
+        text: 'Han passat ' + Math.round(dies / 7) + ' setmanes des de l\'últim control: ' + ambSigne_(delta) +
+              ' kg' + (dc === null ? '' : ' i ' + ambSigne_(dc) + ' cm de cintura') + ' en tot aquest temps. ' +
+              'No és el canvi d\'una setmana i no se\'n pot treure cap ritme. Aquest control és el nou punt de partida.' });
+      return avisos;
+    }
+
+    if (Math.abs(delta) > LLINDAR.saltImpossible * Math.max(1, dies / 7)) {
       avisos.push({ id: 'salt_impossible', nivell: 'avis',
-        text: 'Del control anterior a aquest hi ha ' + (delta > 0 ? '+' : '') + coma(delta) +
-              ' kg. Això no ho fa un cos en una setmana: o la bàscula o la tecla. Reconfirma-ho.' });
+        text: 'Del control anterior a aquest hi ha ' + ambSigne_(delta) + ' kg en ' + dies +
+              (dies === 1 ? ' dia' : ' dies') + '. Un cos no canvia tan de pressa: o la bàscula o la tecla. Reconfirma-ho.' });
       return avisos;                       // amb una dada falsa no s'analitza res més
     }
 
@@ -522,7 +596,7 @@ var Seguiment = (function () {
       if (baixa >= LLINDAR.cinturaIncoherent && Math.abs(delta) <= LLINDAR.pesEstable) {
         avisos.push({ id: 'cintura_incoherent', nivell: 'avis',
           text: 'Cintura −' + coma(baixa) + ' cm amb el pes pràcticament igual (' +
-                (delta > 0 ? '+' : '') + coma(delta) + ' kg). Això no és greix perdut: ' +
+                ambSigne_(delta) + ' kg). Això no és greix perdut: ' +
                 'un centímetre de greix pesa. Torna-la a mesurar com toca abans de donar-la per bona.' });
       }
       if (ref.dies > 10) {
@@ -534,8 +608,8 @@ var Seguiment = (function () {
       var canvi = Math.round((cur.cintura - ref.cintura) * 10) / 10;
       if (delta >= -LLINDAR.pesEstable && canvi <= 0) {
         avisos.push({ id: 'senyal_bo', nivell: 'be',
-          text: 'Pes ' + (delta > 0 ? '+' : '') + coma(delta) + ' kg i cintura ' +
-                (canvi > 0 ? '+' : '') + coma(canvi) + ' cm. Això és exactament el que vols: ' +
+          text: 'Pes ' + ambSigne_(delta) + ' kg i cintura ' +
+                ambSigne_(canvi) + ' cm. Això és exactament el que vols: ' +
                 'la bàscula quieta i la cintura no. Progrés, no estancament.' });
       }
     }
@@ -572,9 +646,11 @@ var Seguiment = (function () {
   }
 
   function coma(n) { return String(Math.abs(n)).replace('.', ','); }
+  function ambSigne_(n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + coma(n); }
 
   function veredicte(avisos) {
     if (avisos.some(function (a) { return a.nivell === 'avis'; })) return 'Hi ha coses a corregir';
+    if (avisos.some(function (a) { return a.id === 'represa'; })) return 'Nou punt de partida';
     if (avisos.some(function (a) { return a.id === 'senyal_bo'; })) return 'Bona setmana';
     return 'Setmana correcta';
   }
@@ -635,9 +711,32 @@ var Seguiment = (function () {
     var t = [coma(c.kmEsforc) + ' km-esforç'];
     t.push(c.sessions + (c.sessions === 1 ? ' sessió' : ' sessions'));
     if (c.bici) t.push(c.bici + ' de bici');
+    if (c.minuts) t.push(coma(Math.round(c.minuts / 6) / 10) + ' hores');
+    if (c.kmPeu) t.push(coma(c.kmPeu) + ' km a peu');
+    if (c.kmBici) t.push(coma(c.kmBici) + ' km en bici');
     if (c.desnivell) t.push(Math.round(c.desnivell) + ' m D+');
     if (c.llargues) t.push(c.llargues + (c.llargues === 1 ? ' de llarga' : ' de llargues'));
     return t.join(', ');
+  }
+
+  /**
+   * El que ha entrenat entre dos controls separats: que no hi hagi control no
+   * vol dir que no hagi fet res. Buit si no se sap.
+   */
+  function entremig_(a, b) {
+    if (typeof Entrenaments === 'undefined') return '';
+    try {
+      var l = Entrenaments.sessions().filter(function (s) { return s.data > a && s.data < b; });
+      if (!l.length) return 'cap entrenament apuntat';
+      var per = { forca: 0, trail: 0, bici: 0 }, min = 0;
+      l.forEach(function (s) {
+        if (s.mena === 'forca' || s.mena === 'trail') per[s.mena]++;
+        if (s.mena === 'gravel' || s.mena === 'rodet') per.bici++;
+        min += num_(s.minuts, 0);
+      });
+      return l.length + ' sessions (' + per.forca + ' de força, ' + per.trail + ' de trail, ' + per.bici +
+             ' de bici)' + (min ? ', ' + coma(Math.round(min / 6) / 10) + ' hores' : '');
+    } catch (err) { return ''; }
   }
 
   // ------------------------------------------------------------- LA PANTALLA
@@ -899,6 +998,13 @@ var Seguiment = (function () {
     var carr = carregues_(h);
     for (var t = desde; t <= i; t++) {
       var lc = liniaCarrega_(carr[dillunsDe(h[t].data)]);
+      /* ELS DIES QUE HAN PASSAT, ESCRITS. Una llista de controls sembla una
+         llista de setmanes seguides, i entre dos n'hi pot haver quinze. */
+      var fa = t > 0 ? diesEntre(h[t - 1].data, h[t].data) : 0;
+      if (t > desde && fa > LLINDAR.diesTolerats[1]) {
+        var mig = entremig_(h[t - 1].data, h[t].data);
+        tram.push('  [' + fa + ' dies sense cap control' + (mig ? '; en aquest temps: ' + mig : '') + ']');
+      }
       tram.push('- ' + h[t].data + ': ' + linia_(h[t]) +
                 (lc ? '\n    entrenat: ' + lc : '') +
                 (t === i ? '   ← aquest' : ''));
@@ -912,10 +1018,10 @@ var Seguiment = (function () {
     if (f && f.bici) objectius.push(f.bici + ' sessions de bici');
 
     var dades =
-      (f ? 'Fase: ' + f.nom + (f.objectiu ? ' — ' + f.objectiu : '') + '\n' : '') +
-      (objectius.length ? 'El que demana la fase cada setmana: ' + objectius.join(', ') + '\n' : '') +
-      (plaM['pla.resum'] ? 'Pla: ' + plaM['pla.resum'] + '\n' : '') +
-      '\nEls últims ' + tram.length + ' controls, del més antic al més recent:\n' +
+      (f ? 'El seu objectiu ara: ' + nomFase_(f) + '\n' : '') +
+      (objectius.length ? 'El que es proposa cada setmana: ' + objectius.join(', ') + '\n' : '') +
+      (f && f.resum ? 'Pla: ' + f.resum + '\n' : '') +
+      '\nEls últims ' + (i - desde + 1) + ' controls, amb la data, del més antic al més recent:\n' +
       tram.join('\n') + '\n' +
       '\nEl que han detectat les regles en aquest:\n' +
       (avisos.length ? avisos.map(function (a) { return '- ' + a.text; }).join('\n')
@@ -926,19 +1032,24 @@ var Seguiment = (function () {
                'sermons.\n' +
                'Mira el tram sencer abans de parlar, no només l\'última fila: el que val és ' +
                'la tendència i si aquesta setmana la trenca o la segueix. Digues on és ' +
-               'respecte del que demana la fase.\n' +
+               'respecte del seu objectiu.\n' +
+               'MIRA LES DATES. Els controls no sempre són setmanals: si entre dos hi ha ' +
+               'setmanes o mesos, el canvi és de tot aquell temps. No el jutgis com el d\'una ' +
+               'setmana ni diguis que és massa gran per ser real. El primer control ' +
+               'després d\'una aturada és un nou punt de partida.\n' +
+               'L\'OBJECTIU ÉS EL QUE TENS ESCRIT I CAP ALTRE. No donis per fet que prepara ' +
+               'cap cursa ni que el trail va primer si no ho diu.\n' +
                'Quan hi hagi la línia «entrenat», fes-la servir: els quilòmetres d\'esforç ' +
                '(a peu, km + desnivell/100; en gravel, km/3 + desnivell/100; al rodet, ' +
-               'minuts/10) diuen el que va costar la setmana, i el nombre de ' +
-               'sortides no. Una setmana de molta càrrega explica un pes que no baixa, una ' +
+               'minuts/10) et diuen a tu el que va costar la setmana, i el nombre de ' +
+               'sortides no. A ell no li parlis de km-esforç, que no li diu res: digues-li hores, ' +
+               'quilòmetres i desnivell. Una setmana de molta càrrega explica un pes que no baixa, una ' +
                'energia baixa o una gana disparada; una de poca càrrega n\'explica unes ' +
-               'altres. No parlis de sortides quan tinguis la càrrega.\n' +
+               'altres.\n' +
                'Els avisos de les regles ja els té escrits a la pantalla, o sigui que no els ' +
                'repeteixis tal qual: lliga\'ls i digues què volen dir de conjunt.\n' +
                'Reconeix clarament el que ha fet bé. Quan una dada no quadra, digues-ho sense ' +
                'embuts però explica el perquè fisiològic. No li expliquis coses que ja se sap.\n' +
-               'Ell prioritza el trail conscientment: respecta-ho, digues el preu una vegada ' +
-               'i segueix.\n' +
                'Català, entre 100 i 160 paraules, un o dos paràgrafs, sense llistes ni ' +
                'titolets. Acaba amb una sola cosa concreta per a la setmana que ve.',
       missatges: [{ role: 'user', parts: [{ text: dades }] }],
@@ -1028,7 +1139,7 @@ var Seguiment = (function () {
     var parts = [{ text:
       'Fotos de seguiment físic, sempre la mateixa persona i sempre el mateix protocol ' +
       '(mateix lloc, mateixa llum, càmera a l\'alçada del melic).' +
-      (f ? ' Fase actual: ' + f.nom + (f.objectiu ? ' — ' + f.objectiu : '') + '.' : '') +
+      (f ? ' El seu objectiu ara: ' + nomFase_(f) + '.' : '') +
       ' Van per angle. Quan d\'un angle n\'hi ha dues, la primera és la més antiga i la ' +
       'segona la d\'ara; al costat de cadascuna hi ha les xifres d\'aquell dia.' }];
 
@@ -1076,6 +1187,9 @@ var Seguiment = (function () {
                'aquí, perquè llavors les fotos deixen de servir.\n' +
                'Lliga-ho amb les xifres: si el pes ha baixat i el contorn no s\'ha mogut, o al ' +
                'revés, això és el que li interessa saber.\n' +
+               'Mira les dates: digues el temps que hi ha entre les dues fotos i jutja el canvi ' +
+               'segons aquest temps. L\'objectiu és el que tens escrit i cap altre: no parlis de ' +
+               'cap cursa si no hi consta.\n' +
                'Ni afalagar ni sermonejar. Català, entre 120 i 200 paraules, dos o tres ' +
                'paràgrafs curts, sense llistes ni titolets. Acaba amb una sola cosa concreta a fer.',
       missatges: [{ role: 'user', parts: parts }],
@@ -1114,7 +1228,7 @@ var Seguiment = (function () {
              (e.pendent ? '. Avui en toca un.' : '.');
     }
     var u = h[h.length - 1];
-    var t = ['Seguiment FitFat' + (f ? ' · fase: ' + f.nom + (f.objectiu ? ' (' + f.objectiu + ')' : '') : '') + ':'];
+    var t = ['Seguiment FitFat' + (f ? ' · objectiu: ' + nomFase_(f) : '') + ':'];
     t.push('- Últim control (' + u.data + ', fa ' + e.fa + ' dies): ' + linia_(u));
     if (h.length > 1) {
       var v = analitza(h, h.length - 1);
@@ -1122,7 +1236,7 @@ var Seguiment = (function () {
       if (v.length) t.push('- ' + v.map(function (a) { return a.text.split('.')[0] + '.'; }).join(' '));
     }
     if (e.pendent) t.push('- HI HA UN CONTROL PENDENT avui.');
-    if (plaM['pla.resum']) t.push('- Pla: ' + plaM['pla.resum']);
+    if (f && f.resum) t.push('- Pla: ' + f.resum);
     return t.join('\n');
   }
 
@@ -1279,6 +1393,7 @@ var Seguiment = (function () {
     estat: estat,
     diaDelControl: diaDelControl,
     desaControl: desaControl,
+    desaObjectiu: desaObjectiu,
     apuntaPerNom: apuntaPerNom,
     carpetaFotos: carpeta_,
     pujaFoto: pujaFoto,

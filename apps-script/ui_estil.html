@@ -471,7 +471,17 @@ input[type="date"].entrada { min-height: 48px; }
 .seg-puja { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e2); margin-top: var(--e5); }
 .seg-puja .btn { flex-direction: column; gap: 6px; min-height: 76px; padding: 10px 4px; cursor: pointer; }
 .seg-puja .btn .ic { width: 26px; height: 26px; stroke-width: 1.3; }
-.seg-puja .btn:focus-within { outline: 2px solid var(--t4); outline-offset: 2px; }
+.foto-cos > * + * { margin-top: var(--e4); }
+.foto-accions { display: grid; gap: var(--e3); }
+.foto-marc { position: relative; background: var(--tinta); }
+.foto-marc video, .foto-marc img { display: block; width: 100%; height: 52dvh; object-fit: contain; }
+.foto-marc .mirall { transform: scaleX(-1); }
+.foto-compte { position: absolute; inset: 0; display: grid; place-items: center; font-size: 120px; font-weight: 600;
+               color: var(--blanc); text-shadow: 0 0 12px var(--tinta); pointer-events: none; }
+.objectiu { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--e3); width: 100%; min-height: 44px; margin-top: var(--e3);
+            text-align: left; font-size: 15px; line-height: 1.35; }
+.objectiu .gravat { grid-column: 1; }
+.objectiu .enllac { grid-column: 2; grid-row: 1 / 3; align-self: center; }
 
 .controls li + li .fila-c { border-top: 0; }
 .fila-c {

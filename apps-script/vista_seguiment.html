@@ -220,7 +220,7 @@ App.registraVista('seguiment', {
           a.push({ id: 'poca_forca', nivell: 'info',
             text: (cur.forca === 0 ? 'Cap sessió de força' : 'Només ' + cur.forca + ' sessió de força') +
                   '. Sense estímul, part del que perdis serà múscul, i menys múscul és pitjor ' +
-                  'per a la cursa. El mínim són dues sessions curtes de tren superior.' });
+                  'per a la forma. El mínim són dues sessions curtes.' });
         }
         if (cur.trailGros > 0) {
           a.push({ id: 'trail_gros', nivell: 'info',
@@ -228,9 +228,10 @@ App.registraVista('seguiment', {
                   ' aquesta setmana. Aquests dies toca menjar més: sense l\'extra, el dèficit ' +
                   'se\'t dispara i el següent pesatge et sortirà massa avall.' });
         }
-        if (cur.energia === 'baixa' && prev && prev.energia === 'baixa') {
+        if (cur.energia === 'baixa' && prev && prev.energia === 'baixa' &&
+            dies(prev.data, cur.data) <= L.diesTolerats[1]) {
           a.push({ id: 'energia_baixa', nivell: 'avis',
-            text: 'Segona setmana seguida amb l\'energia baixa. Amb dèficit i trail, això ' +
+            text: 'Segona setmana seguida amb l\'energia baixa. Amb dèficit i entrenant, això ' +
                   'sol voler dir que menges poc els dies que et mous, no que entrenis massa.' });
         }
 
@@ -239,10 +240,21 @@ App.registraVista('seguiment', {
         var d0 = dies(prev.data, cur.data);
         var delta = Math.round((cur.pes - prev.pes) * 100) / 100;
 
-        if (Math.abs(delta) > L.saltImpossible) {
+        if (d0 > (L.represa || 21)) {
+          var abansC = Regles.cinturaAnterior(h, i);
+          var dc = cur.cinturaValida && cur.cintura !== null && abansC && abansC.data === prev.data
+            ? Math.round((cur.cintura - abansC.cintura) * 10) / 10 : null;
+          a.unshift({ id: 'represa', nivell: 'info',
+            text: 'Han passat ' + Math.round(d0 / 7) + ' setmanes des de l\'últim control: ' + ambSigne(delta) +
+                  ' kg' + (dc === null ? '' : ' i ' + ambSigne(dc) + ' cm de cintura') + ' en tot aquest temps. ' +
+                  'No és el canvi d\'una setmana i no se\'n pot treure cap ritme. Aquest control és el nou punt de partida.' });
+          return a;
+        }
+
+        if (Math.abs(delta) > L.saltImpossible * Math.max(1, d0 / 7)) {
           a.push({ id: 'salt_impossible', nivell: 'avis',
-            text: 'Del control anterior a aquest hi ha ' + ambSigne(delta, 1) +
-                  ' kg. Això no ho fa un cos en una setmana: o la bàscula o la tecla. Reconfirma-ho.' });
+            text: 'Del control anterior a aquest hi ha ' + ambSigne(delta, 1) + ' kg en ' + d0 +
+                  (d0 === 1 ? ' dia' : ' dies') + '. Un cos no canvia tan de pressa: o la bàscula o la tecla. Reconfirma-ho.' });
           return a;
         }
 
@@ -302,6 +314,7 @@ App.registraVista('seguiment', {
 
       veredicte: function (a) {
         if (a.some(function (x) { return x.nivell === 'avis'; })) return 'Hi ha coses a corregir';
+        if (a.some(function (x) { return x.id === 'represa'; })) return 'Nou punt de partida';
         if (a.some(function (x) { return x.id === 'senyal_bo'; })) return 'Bona setmana';
         return 'Setmana correcta';
       }
@@ -323,7 +336,9 @@ App.registraVista('seguiment', {
         '</div>' +
         '<div class="cap-titol">' +
           '<h1>Seguiment</h1>' +
-          '<p>' + esc(f ? f.nom + (f.objectiu ? ' · ' + f.objectiu : '') : 'Sense fase definida') + '</p>' +
+          (d ? '<button class="objectiu" data-objectiu="1" aria-haspopup="dialog"><span class="gravat">Objectiu</span>' +
+            '<span>' + esc(f ? [f.nom, f.objectiu].filter(Boolean).join(' · ') : 'Digues què vols aconseguir') + '</span>' +
+            '<span class="enllac">Canvia\'l</span></button>' : '') +
         '</div>' +
       '</header>';
     }
@@ -398,10 +413,10 @@ App.registraVista('seguiment', {
              de les que tocaven. */
           '<section class="seg-xifres" aria-label="Les xifres del control">' +
             xifra('Pes', coma(cur.pes, 1), 'kg',
-                  deltaPes === null ? '' : ambSigne(deltaPes, 1) + ' kg') +
+                  deltaPes === null ? '' : ambSigne(deltaPes, 1) + ' kg' + enTemps(dies(prev.data, cur.data))) +
             xifra('Cintura', cur.cintura === null ? '—' : coma(cur.cintura, 1), 'cm',
                   deltaCintura === null ? (cur.cintura !== null && !cur.cinturaValida ? 'no és de fiar' : '')
-                                        : ambSigne(deltaCintura, 1) + ' cm') +
+                                        : ambSigne(deltaCintura, 1) + ' cm' + enTemps(refC.dies)) +
             xifra('Força', cur.forca === null ? '—' : cur.forca, objectiu('forca'), 'sessions') +
             xifra('Trail', cur.trail === null ? '—' : cur.trail, objectiu('trail'),
                   'sortides') +
@@ -418,7 +433,7 @@ App.registraVista('seguiment', {
             : '') +
 
           '<section class="seccio" aria-label="Comentari de l\'entrenador">' +
-            '<div class="seccio-cap"><h2>Entrenador</h2><span class="gravat">IA · 8 controls, fase i pla</span></div>' +
+            '<div class="seccio-cap"><h2>Entrenador</h2><span class="gravat">IA · 8 controls i objectiu</span></div>' +
             '<div id="seg-comentari"></div>' +
             '<button class="btn btn-ple" data-comenta="' + esc(cur.data) + '" style="margin-top:var(--e4)">' +
               'Què en penses?</button>' +
@@ -456,6 +471,11 @@ App.registraVista('seguiment', {
         '</div>';
 
       lliga();
+    }
+
+    /* Un canvi de setmana a setmana no cal dir-ho; un de tres mesos, sí. */
+    function enTemps(n) {
+      return n <= d.llindars.diesTolerats[1] ? '' : n < 21 ? ' en ' + n + ' dies' : ' en ' + Math.round(n / 7) + ' setm.';
     }
 
     function xifra(nom, valor, unitat, sota) {
@@ -716,12 +736,184 @@ App.registraVista('seguiment', {
         '</div>' +
 
         '<div class="seg-puja" role="group" aria-label="Puja una foto nova del ' + esc(curta(cur.data)) + '">' + ANGLES.map(function (a) {
-          return '<label class="btn">' + ic(a[0]) + esc(a[1]) +
-            '<input type="file" accept="image/*" hidden data-foto="' + a[0] +
-            '" data-data="' + esc(cur.data) + '"></label>';
+          return '<button type="button" class="btn" aria-haspopup="dialog" data-foto="' + a[0] +
+            '" data-nom="' + esc(a[1]) + '" data-data="' + esc(cur.data) + '">' + ic(a[0]) + esc(a[1]) + '</button>';
         }).join('') + '</div>' +
         '<p class="menut" style="margin-top:var(--e3)">' + esc(d.comEsMesura.fotos) + '</p>' +
       '</section>';
+    }
+
+    /* LA FOTO, AMB LA CÀMERA O DE LA GALERIA.
+       La càmera és de la mateixa pantalla i no l'app de càmera del telèfon:
+       així la imatge no passa mai per la galeria, va de la pantalla al Drive.
+       Porta temporitzador perquè una foto d'esquena no te la pots fer amb el
+       dit al botó. I no es tanca res fins que el Drive l'ha rebuda: aquesta
+       foto no és enlloc més. */
+    function obreFoto(angle, nom, data) {
+      var flux = null, viu = true, compte = null;
+      var cos = App.modal(nom + ' · ' + curta(data), '<div class="foto-cos"></div>', function () { viu = false; apaga(); });
+      var c = cos.querySelector('.foto-cos');
+
+      function apaga() {
+        clearTimeout(compte); compte = null;
+        if (flux) flux.getTracks().forEach(function (t) { t.stop(); });
+        flux = null;
+      }
+      function galeria(classe) {
+        return '<label class="btn btn-ple ' + (classe || '') + '">Tria-la de la galeria' +
+          '<input type="file" accept="image/*" hidden data-galeria="1"></label>';
+      }
+      function lligaFitxers() {
+        c.querySelectorAll('input[type="file"]').forEach(function (inp) {
+          inp.addEventListener('change', function () {
+            var f = inp.files && inp.files[0];
+            if (!f) return;
+            redueix(f).then(function (url) { if (viu) mostra(url, true); })
+              .catch(function (err) { App.brindis(err.message, 'error'); });
+          });
+        });
+      }
+
+      function tria(avis) {
+        apaga();
+        c.innerHTML = (avis ? '<p class="camp-mal" role="alert">' + esc(avis) + '</p>' : '') +
+          '<p class="menut">' + esc(d.comEsMesura.fotos) + '</p>' +
+          '<div class="foto-accions">' +
+            (avis ? '<label class="btn btn-primari btn-ple">Obre la càmera del telèfon' +
+                '<input type="file" accept="image/*" capture="environment" hidden></label>'
+              : '<button type="button" class="btn btn-primari btn-ple" data-camera="1">Fes-la amb la càmera</button>') +
+            galeria() + '</div>' +
+          (avis ? '<p class="menut">Amb la càmera del telèfon, segons el model, la foto pot quedar també a la galeria.</p>'
+                : '<p class="menut">La foto de la càmera va directament al Drive i no queda a la galeria.</p>');
+        lligaFitxers();
+        var b = c.querySelector('[data-camera]');
+        if (b) b.addEventListener('click', camera);
+      }
+
+      function camera() {
+        apaga();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          tria('Aquest navegador no pot obrir la càmera des d\'aquí.'); return;
+        }
+        var cara = Cau.get('foto.cara', 'environment'), espera = Cau.get('foto.espera', 0);
+        c.innerHTML =
+          '<div class="foto-marc"><video playsinline muted autoplay aria-label="El que veu la càmera"' +
+            (cara === 'user' ? ' class="mirall"' : '') + '></video><b class="foto-compte" aria-live="assertive"></b></div>' +
+          '<div class="tria-fila" role="group" aria-label="Temporitzador">' + [0, 5, 10].map(function (s) {
+            return '<button type="button" class="tria-bt" data-espera="' + s + '" aria-pressed="' + (s === espera) + '">' +
+              (s ? s + ' segons' : 'A l\'instant') + '</button>';
+          }).join('') + '</div>' +
+          '<div class="foto-accions"><button type="button" class="btn btn-primari btn-ple" data-dispara="1" disabled>Fes la foto</button>' +
+            '<button type="button" class="btn btn-ple" data-gira="1">Canvia de càmera</button></div>';
+        var video = c.querySelector('video'), bt = c.querySelector('[data-dispara]'), num = c.querySelector('.foto-compte');
+
+        navigator.mediaDevices.getUserMedia({ audio: false,
+          video: { facingMode: { ideal: cara }, width: { ideal: 1920 }, height: { ideal: 1440 } } }).then(function (s) {
+          if (!viu || !video.isConnected) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+          flux = s; video.srcObject = s;
+          video.addEventListener('loadeddata', function () { bt.disabled = false; });
+          var p = video.play(); if (p && p.catch) p.catch(function () {});
+        }).catch(function (err) {
+          if (!viu || !video.isConnected) return;
+          tria(err && err.name === 'NotAllowedError'
+            ? 'L\'app no té permís per fer servir la càmera. Li pots donar als permisos del lloc, al navegador.'
+            : 'No he pogut obrir la càmera.');
+        });
+
+        c.querySelectorAll('[data-espera]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            espera = Number(b.dataset.espera); Cau.set('foto.espera', espera);
+            c.querySelectorAll('[data-espera]').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+          });
+        });
+        c.querySelector('[data-gira]').addEventListener('click', function () {
+          Cau.set('foto.cara', cara === 'user' ? 'environment' : 'user'); camera();
+        });
+        function atura() { clearTimeout(compte); compte = null; num.textContent = ''; bt.textContent = 'Fes la foto'; }
+        bt.addEventListener('click', function () {
+          if (compte) { atura(); return; }
+          if (!espera) { dispara(); return; }
+          var queden = espera;
+          bt.textContent = 'Atura';
+          (function tic() {
+            if (!queden) { dispara(); return; }
+            num.textContent = queden--;
+            compte = setTimeout(tic, 1000);
+          })();
+        });
+        function dispara() {
+          compte = null;
+          if (!flux || !video.videoWidth) { atura(); return; }
+          var url = aJpeg(video, video.videoWidth, video.videoHeight);
+          apaga(); mostra(url, false);
+        }
+      }
+
+      /* La foto feta. De la galeria ja l'has triada tu i puja sola; la de la
+         càmera, primer la mires. */
+      function mostra(url, puja) {
+        apaga();
+        c.innerHTML = '<div class="foto-marc"><img alt="La foto que es desarà" src="' + url + '"></div>' +
+          '<p class="camp-mal" role="alert" hidden></p>' +
+          '<div class="foto-accions"><button type="button" class="btn btn-primari btn-ple" data-desa="1">Desa-la al Drive</button>' +
+          '<button type="button" class="btn btn-ple" data-torna="1">' + (puja ? 'Tria\'n una altra' : 'Repeteix-la') + '</button></div>';
+        var bt = c.querySelector('[data-desa]'), altra = c.querySelector('[data-torna]'), mal = c.querySelector('.camp-mal');
+        altra.addEventListener('click', function () { if (puja) tria(); else camera(); });
+        function desa() {
+          bt.disabled = altra.disabled = true; bt.dataset.carregant = '1'; bt.textContent = 'Pujant la foto…'; mal.hidden = true;
+          crida('seguiment', 'pujaFoto', { data: data, angle: angle, contingut: url }).then(function () {
+            if (viu) App.tancaModal();
+            App.brindis('Foto desada');
+            Cau.oblida('seg.ullada.');
+            /* En puges tres seguides: si cada una et torna a dalt, has de baixar
+               tres vegades fins a la tira de fotos. */
+            if (arrel.isConnected) App.mantenintLaVista(function () { carrega(true); });
+          }).catch(function (err) {
+            if (!viu) { App.brindis('La foto no s\'ha desat: ' + err.message, 'error'); return; }
+            bt.disabled = altra.disabled = false; bt.dataset.carregant = '0'; bt.textContent = 'Torna-ho a provar';
+            mal.textContent = 'No s\'ha pogut desar: ' + err.message; mal.hidden = false;
+          });
+        }
+        bt.addEventListener('click', desa);
+        if (puja) desa();
+      }
+
+      tria();
+    }
+
+    // --------------------------------------------------------------- objectiu
+    /* QUÈ VOL, DIT PER ELL. Els objectius canvien —una cursa passa, i després en
+       ve una altra cosa— i la IA ha de llegir els controls amb el d'ara. */
+    function obreObjectiu() {
+      var f = d.fase || {};
+      function camp(id, nom, v) {
+        return '<div class="camp"><label for="o-' + id + '">' + nom + '</label><input class="entrada" id="o-' + id +
+          '" type="number" min="0" max="14" inputmode="numeric" value="' + (v || '') + '"></div>';
+      }
+      var cos = App.modal('Objectiu',
+        '<form class="formulari" novalidate>' +
+          '<div class="camp"><label for="o-text">Què vols aconseguir ara?</label>' +
+            '<textarea class="entrada" id="o-text" rows="3" maxlength="300">' + esc([f.nom, f.objectiu].filter(Boolean).join(' · ')) + '</textarea>' +
+            '<p class="menut">La IA llegirà els controls i les fotos amb aquest objectiu. Els controls d\'abans conserven el que tenies aleshores.</p></div>' +
+          '<div><p class="gravat">Sessions per setmana, si te\'n vols proposar</p><div class="camp-fila" style="margin-top:var(--e3)">' +
+            camp('forca', 'Força', f.forca) + camp('trail', 'Trail', f.trail) + camp('bici', 'Bici', f.bici) + '</div></div>' +
+          '<div class="desa-fix"><p class="camp-mal" role="alert" hidden></p>' +
+          '<button class="btn btn-primari btn-ple" type="submit">Desa l\'objectiu</button></div></form>');
+      cos.querySelector('form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var mal = cos.querySelector('.camp-mal'), bt = cos.querySelector('[type="submit"]');
+        var v = function (id) { return cos.querySelector('#o-' + id).value.trim(); };
+        mal.hidden = true;
+        if (v('text').length < 3) { mal.textContent = 'Escriu quin és el teu objectiu.'; mal.hidden = false; return; }
+        bt.disabled = true; bt.dataset.carregant = '1';
+        crida('seguiment', 'desaObjectiu', { objectiu: v('text'), forca: v('forca'), trail: v('trail'), bici: v('bici') }).then(function () {
+          App.tancaModal(); App.brindis('Objectiu desat');
+          carrega(true);
+        }).catch(function (err) {
+          bt.disabled = false; bt.dataset.carregant = '0';
+          mal.textContent = err.message; mal.hidden = false;
+        });
+      });
     }
 
     // -------------------------------------------------------------- formulari
@@ -929,6 +1121,9 @@ App.registraVista('seguiment', {
       var t = arrel.querySelector('[data-torna]');
       if (t) t.addEventListener('click', function () { App.ves('inici'); });
 
+      var obj = arrel.querySelector('[data-objectiu]');
+      if (obj) obj.addEventListener('click', obreObjectiu);
+
       var ent = arrel.querySelector('[data-entrena]');
       if (ent) ent.addEventListener('click', function () {
         App.ves('entrenaments', { desde: dillunsDe(triat || d.estat.avui) });
@@ -1064,26 +1259,18 @@ App.registraVista('seguiment', {
         });
       });
 
-      /* LES FOTOS PUGEN D'UNA EN UNA i sense bloquejar la pantalla. Es redueixen
-         abans d'enviar-les: del telèfon surten a quatre mil píxels i per
-         comparar-les no en calen més de mil dos-cents. */
-      arrel.querySelectorAll('[data-foto]').forEach(function (inp) {
-        inp.addEventListener('change', function () {
-          var f = inp.files && inp.files[0];
-          if (!f) return;
-          App.brindis('Pujant la foto…');
-          redueix(f).then(function (dataUrl) {
-            return crida('seguiment', 'pujaFoto',
-              { data: inp.dataset.data, angle: inp.dataset.foto, contingut: dataUrl });
-          }).then(function () {
-            App.brindis('Foto desada');
-            Cau.oblida('seg.ullada.');
-            /* En puges tres seguides: si cada una et torna a dalt, has de baixar
-               tres vegades fins a la tira de fotos. */
-            App.mantenintLaVista(function () { carrega(true); });
-          }).catch(function (err) { App.brindis(err.message, 'error'); });
-        });
+      arrel.querySelectorAll('[data-foto]').forEach(function (b) {
+        b.addEventListener('click', function () { obreFoto(b.dataset.foto, b.dataset.nom, b.dataset.data); });
       });
+    }
+
+    /* Del telèfon surten a quatre mil píxels i per comparar-les no en calen
+       més de mil dos-cents. */
+    function aJpeg(font, w, h) {
+      var e = Math.min(1, 1200 / Math.max(w, h)), c = document.createElement('canvas');
+      c.width = Math.round(w * e); c.height = Math.round(h * e);
+      c.getContext('2d').drawImage(font, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.82);
     }
 
     function redueix(fitxer) {
@@ -1094,12 +1281,7 @@ App.registraVista('seguiment', {
           var img = new Image();
           img.onerror = function () { no(new Error('Això no sembla una imatge.')); };
           img.onload = function () {
-            var MAX = 1200;
-            var e = Math.min(1, MAX / Math.max(img.width, img.height));
-            var c = document.createElement('canvas');
-            c.width = Math.round(img.width * e); c.height = Math.round(img.height * e);
-            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-            ok(c.toDataURL('image/jpeg', 0.82));
+            ok(aJpeg(img, img.width, img.height));
           };
           img.src = lector.result;
         };

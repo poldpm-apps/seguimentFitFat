@@ -998,6 +998,8 @@ console.log('\nSeguiment: la còpia del navegador i la del servidor diuen el mat
     ['trail gros', [c('2026-01-02', 70, 85, true, 2, 3, 0), c('2026-01-09', 69.5, 84.5, true, 2, 4, 2)]],
     ['energia baixa dues vegades', [c('2026-01-02', 70, 85, true, 2, 3, 0, 'baixa'),
                                     c('2026-01-09', 69.5, 84.5, true, 2, 3, 0, 'baixa')]],
+    ['tornada al cap de mesos', [c('2026-01-02', 70, 85, true, 2, 3, 0, 'baixa'), c('2026-04-20', 75, 88, true, 2, 3, 0, 'baixa')]],
+    ['tres setmanes i quatre quilos', [c('2026-01-02', 70, 85, true, 2, 3, 0), c('2026-01-23', 74, 88, true, 2, 3, 0)]],
     // Els tres que el motor de Python feia malament:
     ['interval de 10 dies', [c('2026-01-02', 70, 85, true, 2, 3, 0), c('2026-01-12', 69.3, 84.5, true, 2, 3, 0)]],
     ['cintura marcada com a dolenta', [c('2026-01-02', 70, 89, false, 2, 3, 0),
@@ -1304,8 +1306,61 @@ console.log('\nSeguiment: les fotos es comparen, no s\'ensenyen');
   cal('i al comentari hi va la càrrega de la setmana, no el nombre de sortides',
       /entrenat: 46 km-esforç/.test(textC) && /1600 m D\+/.test(textC),
       textC.slice(0, 400));
-  cal('i se li diu que no parli de sortides quan tingui la càrrega',
-      /No parlis de sortides quan tinguis la càrrega/.test(String(ditAmbCarrega.sistema)));
+  cal('i se li diu que a ell no li parli de km-esforç',
+      /no li parlis de km-esforç/.test(String(ditAmbCarrega.sistema)));
+
+  /* TORNAR-HI DESPRÉS DE MESOS. L'últim control era del setembre i la IA —i la
+     pantalla— el llegien com si fos de la setmana passada; i l'objectiu era una
+     cursa que ja havia passat. */
+  let ditTornada = null;
+  const plaVell = { 'pla.resum': 'Preparar la CursaVella.', 'fase.1.desde': '2026-06-01', 'fase.1.nom': 'CursaVella',
+                    'fase.1.objectiu': 'acabar la CursaVella', 'fase.1.trail': '4' };
+  const llarg = [
+    { id: 'a', data: '2026-09-04', pes: 70, cintura: 84, cintura_valida: 'SI', forca: 2, trail: 3 },
+    { id: 'b', data: '2026-09-11', pes: 69.6, cintura: 83.5, cintura_valida: 'SI', forca: 2, trail: 3, energia: 'baixa' },
+    { id: 'c', data: '2026-12-27', pes: 74.8, cintura: 88, cintura_valida: 'SI', forca: 2, trail: 2, energia: 'baixa' }];
+  let avuiT = '2026-12-27';
+  const ctxT = Object.assign({}, ctxC, {
+    Utils: { avui: () => avuiT, talla: (s, n) => String(s).slice(0, n) },
+    Dades: { llegeix: (full) => (full === 'Seguiment' ? llarg.map((x) => ({ ...x })) : Object.keys(plaVell).map((k) => ({ clau: k, valor: plaVell[k] }))),
+             desa: (full, o) => { if (full !== 'SeguimentPla') throw new Error('full ' + full); plaVell[o.clau] = o.valor; } },
+    IA: { disponible: () => true, motiu: () => null, genera: (p) => { ditTornada = p; return { text: 'x' }; } },
+    Entrenaments: { sessions: () => [{ data: '2026-10-10', mena: 'trail', minuts: 90 }, { data: '2026-11-10', mena: 'forca', minuts: 60 }],
+                    setmana: () => ({ sessions: 0 }) }
+  });
+  vm.createContext(ctxT);
+  vm.runInContext(srvFont, ctxT);
+  const T = ctxT.Seguiment, hT = T.pantalla().historic;
+  const avT = T.analitza(hT, 2);
+  cal('al cap de mesos no és cap error de bàscula ni cap ritme: és un punt de partida',
+      avT.map((x) => x.id).join() === 'represa' && T.veredicte(avT) === 'Nou punt de partida', JSON.stringify(avT));
+  cal('i diu el temps i el canvi sencer',
+      /15 setmanes/.test(avT[0].text) && /\+5,2 kg/.test(avT[0].text) && /\+4,5 cm/.test(avT[0].text), avT[0].text);
+  const seg = [hT[2], { ...hT[2], data: '2027-01-03', pes: 74.3, energia: '' }];
+  cal('i el control següent ja es compara amb aquest', T.analitza(seg, 1).some((x) => x.id === 'ritme_bo'));
+  cal('un salt de debò en una setmana encara es diu',
+      T.analitza([hT[0], { ...hT[1], pes: 80 }], 1).some((x) => x.id === 'salt_impossible'));
+  T.comenta('2026-12-27');
+  let tT = ditTornada.missatges[0].parts[0].text;
+  cal('la IA sap quants dies han passat i què ha fet mentrestant',
+      /107 dies sense cap control; en aquest temps: 2 sessions \(1 de força, 1 de trail, 0 de bici\), 2,5 hores/.test(tT), tT);
+  cal('i ja no sent parlar de la cursa que va passar', !/CursaVella/.test(tT + T.contextIA()) && /menys greix i més múscul/.test(tT), tT);
+  T.comenta('2026-09-11');
+  cal("però el control d'aleshores es llegeix amb l'objectiu d'aleshores", /CursaVella/.test(ditTornada.missatges[0].parts[0].text));
+
+  avuiT = '2026-12-29';
+  T.desaObjectiu({ objectiu: ' guanyar   múscul ', forca: '3', trail: '', bici: '2' });
+  T.comenta('2026-12-27'); tT = ditTornada.missatges[0].parts[0].text;
+  cal("l'objectiu nou val per a l'últim control i no esborra el vell",
+      /El seu objectiu ara: guanyar múscul\n/.test(tT) && /3 sessions de força, 2 sessions de bici/.test(tT) &&
+      plaVell['fase.2.desde'] === '2026-12-27' && plaVell['fase.1.objectiu'] === 'acabar la CursaVella', tT);
+  T.desaObjectiu({ objectiu: 'una altra cosa' });
+  cal('corregir-lo de seguida no fa una fase més', T.pantalla().fase.objectiu === 'una altra cosa' && !('fase.3.desde' in plaVell));
+  avuiT = '2027-02-15';
+  T.desaObjectiu({ objectiu: 'el del febrer' });
+  cal('i al cap de setmanes sí', plaVell['fase.3.desde'] === '2027-02-15' && T.pantalla().fase.objectiu === 'el del febrer');
+  let malT = ''; try { T.desaObjectiu({ objectiu: ' ' }); } catch (e) { malT = e.message; }
+  cal('un objectiu buit no es desa', /Escriu/.test(malT));
 }
 
 // ------------------------------------------------- els entrenaments: la càrrega
